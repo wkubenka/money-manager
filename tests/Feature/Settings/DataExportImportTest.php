@@ -473,11 +473,16 @@ test('import from older backup runs remaining migrations to fill defaults', func
 
 test('exported data can be re-imported identically', function () {
     seedTestData();
+    Profile::instance()->update(['emergency_fund_months' => 9]);
+    WindfallPlan::instance()->update(['savings_percent' => 25, 'investments_percent' => 45, 'guilt_free_percent' => 20, 'debt_percent' => 10]);
+    DebtScenario::factory()->create(['name' => 'Snowball Push', 'strategy' => 'snowball']);
 
     $exported = (new DataExporter)->export();
     $originalNetWorthCount = NetWorthAccount::count();
 
     // Clear all data
+    DebtScenario::query()->delete();
+    WindfallPlan::query()->delete();
     Expense::query()->delete();
     ExpenseAccount::query()->delete();
     RichLifeVision::query()->delete();
@@ -499,6 +504,93 @@ test('exported data can be re-imported identically', function () {
     expect(RichLifeVision::first()->rich_life_vision_category_id)->toBe(RichLifeVisionCategory::first()->id);
     expect(ExpenseAccount::first()->name)->toBe('Amex');
     expect(Expense::first()->merchant)->toBe('Netflix');
+    expect(Profile::first()->emergency_fund_months)->toBe(9);
+    expect(WindfallPlan::first()?->only(['savings_percent', 'investments_percent', 'guilt_free_percent', 'debt_percent']))
+        ->toBe(['savings_percent' => 25, 'investments_percent' => 45, 'guilt_free_percent' => 20, 'debt_percent' => 10]);
+    expect(DebtScenario::first()?->only(['name', 'strategy']))->toBe(['name' => 'Snowball Push', 'strategy' => 'snowball']);
+});
+
+test('import restores emergency fund months', function () {
+    $data = buildValidBackupData();
+    $data['meta']['migration'] = '2026_05_09_151103_add_emergency_fund_months_to_profiles_table';
+    $data['profile']['emergency_fund_months'] = 12;
+
+    (new DataImporter)->import($data);
+
+    expect(Profile::instance()->emergency_fund_months)->toBe(12);
+});
+
+test('import restores windfall plan splits', function () {
+    $data = buildValidBackupData([
+        'windfall_plan' => ['savings_percent' => 20, 'investments_percent' => 50, 'guilt_free_percent' => 20, 'debt_percent' => 10],
+    ]);
+    $data['meta']['migration'] = '2026_05_09_151103_add_emergency_fund_months_to_profiles_table';
+
+    (new DataImporter)->import($data);
+
+    expect(WindfallPlan::count())->toBe(1);
+    expect(WindfallPlan::first()->only(['savings_percent', 'investments_percent', 'guilt_free_percent', 'debt_percent']))
+        ->toBe(['savings_percent' => 20, 'investments_percent' => 50, 'guilt_free_percent' => 20, 'debt_percent' => 10]);
+});
+
+test('import restores debt scenarios', function () {
+    $data = buildValidBackupData(['debt_scenarios' => [
+        ['name' => 'Baseline', 'strategy' => 'avalanche', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0],
+        ['name' => 'Aggressive', 'strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3, 'sort_order' => 1],
+    ]]);
+    $data['meta']['migration'] = '2026_05_09_151103_add_emergency_fund_months_to_profiles_table';
+
+    (new DataImporter)->import($data);
+
+    expect(DebtScenario::orderBy('sort_order')->pluck('name')->all())->toBe(['Baseline', 'Aggressive']);
+    expect(DebtScenario::firstWhere('name', 'Aggressive')->only(['strategy', 'extra_payment_cents', 'lump_sum_cents', 'lump_sum_month']))
+        ->toBe(['strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3]);
+});
+
+test('import validates debt scenario strategy', function () {
+    $data = buildValidBackupData(['debt_scenarios' => [
+        ['name' => 'X', 'strategy' => 'random', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0],
+    ]]);
+
+    expect((new DataImporter)->validate($data))->not->toBeEmpty();
+});
+
+test('import validates windfall plan percentages', function () {
+    $data = buildValidBackupData([
+        'windfall_plan' => ['savings_percent' => 101, 'investments_percent' => 0, 'guilt_free_percent' => 0, 'debt_percent' => 0],
+    ]);
+
+    expect((new DataImporter)->validate($data))->not->toBeEmpty();
+});
+
+test('import validates emergency fund months range', function (int $months) {
+    $data = buildValidBackupData();
+    $data['profile']['emergency_fund_months'] = $months;
+
+    expect((new DataImporter)->validate($data))->not->toBeEmpty();
+})->with([0, 25]);
+
+test('backup without windfall plan, debt scenarios or emergency fund months still imports', function () {
+    $data = buildValidBackupData();
+    $data['meta']['migration'] = '2026_05_09_151103_add_emergency_fund_months_to_profiles_table';
+
+    expect((new DataImporter)->validate($data))->toBeEmpty();
+    (new DataImporter)->import($data);
+
+    expect(DebtScenario::count())->toBe(0);
+    expect(Profile::instance()->emergency_fund_months)->toBe(6);
+});
+
+test('backup at an old migration skips windfall and debt data without failing', function () {
+    $data = buildValidBackupData([
+        'windfall_plan' => ['savings_percent' => 20, 'investments_percent' => 50, 'guilt_free_percent' => 20, 'debt_percent' => 10],
+        'debt_scenarios' => [['name' => 'X', 'strategy' => 'avalanche', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0]],
+    ]);
+
+    (new DataImporter)->import($data);
+
+    expect(DebtScenario::count())->toBe(0);
+    expect(SpendingPlan::first()->name)->toBe('Imported Plan');
 });
 
 // --- Livewire Page Tests ---
