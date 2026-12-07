@@ -493,6 +493,8 @@ export class DocumentSession {
     - Rules: mirror `git show main:app/Services/DataImporter.php` `validate()`, plus the format-2 additions.
     - Required: `meta.app === 'Astute Money'`, `meta.format === 2`, and `meta.migration === '2026_05_09_151103_add_emergency_fund_months_to_profiles_table'`.
     - A wrong format or migration gives exactly the `oldBackup` copy as the only error.
+    - For format 2, `windfall_plan` (a full object with all four percents), `debt_scenarios` (an array, possibly empty) and `profile.emergency_fund_months` are **required**, not optional as in the PHP rules. The old app always exports them in format 2.
+    - `profile.expected_return`, `profile.withdrawal_rate` and `net_worth_accounts.*.interest_rate` accept a number or a numeric string. The old app exports Laravel `decimal` casts as strings such as `"8.0"` or `"19.99"`. Store them as REAL.
   - `importBackup(db: Db, backup: Backup): Promise<void>`. It expects a migrated, empty document, and then:
     - Updates the singleton `profile` and `windfall_plan` rows.
     - Inserts plans with their items, accounts, vision categories, visions (linking `category_name` to the new id), expense accounts with their expenses, and debt scenarios.
@@ -511,6 +513,8 @@ export class DocumentSession {
   - `rejects an old-format backup with the oldBackup message`: `meta.format` removed.
   - `rejects an unknown spending category`
   - `rejects a debt scenario with an unknown strategy`
+  - `rejects a format 2 backup missing windfall_plan`
+  - `accepts expected_return given as the string "8.0" and stores 8`
   - `imports every section`. Asserts:
     - 2 plans, `Imported Plan` current with the `Mortgage` item at 200000.
     - The Emergency Fund at 1000000 with `is_emergency_fund 1`.
