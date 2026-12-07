@@ -67,8 +67,9 @@ Ruled out:
 ### Stack (decided)
 
 - **Tauri 2** shell, **Svelte 5** + **TypeScript** + **Vite**, **Tailwind CSS v4**.
-- Official Tauri plugins: `sql` (SQLite), `dialog`, `fs`, `store` (per-machine settings), `updater`, `process`, `shell` (to open `smb://` URLs).
-- Rust is limited to the Tauri entry point plus a few small commands where a plugin doesn't cover the need: atomic replace with fsync, computer name, reading a volume's SMB source.
+- Official Tauri plugins: `dialog`, `store` (per-machine settings), `window-state`, `single-instance`, `updater`, `process`.
+- SQLite runs in a small Rust module (`rusqlite`, bundled) holding **one connection** to the working copy, exposed as a handful of commands (open, close, select, execute, transaction, `VACUUM INTO`, inspect). *Changed from the official `sql` plugin during planning: that plugin pools several connections, which breaks multi-statement transactions and per-connection settings such as `foreign_keys`.*
+- Other Rust commands, kept small: file stat/copy/atomic publish with fsync, lock-file read/write, computer name, reading a volume's SMB source, opening an `smb://` URL, revealing a file in Finder.
 - The Vault theme tokens in `resources/css/app.css` are ported as-is. SortableJS (used for drag-sorting today) carries over.
 
 ### The document file
