@@ -2,6 +2,7 @@
 
 use App\Enums\AccountCategory;
 use App\Enums\SpendingCategory;
+use App\Models\DebtScenario;
 use App\Models\Expense;
 use App\Models\ExpenseAccount;
 use App\Models\NetWorthAccount;
@@ -10,12 +11,14 @@ use App\Models\RichLifeVision;
 use App\Models\RichLifeVisionCategory;
 use App\Models\SpendingPlan;
 use App\Models\SpendingPlanItem;
+use App\Models\WindfallPlan;
 use App\Services\DataExporter;
 use App\Services\DataImporter;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 
-uses(Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
 function seedTestData(): array
 {
@@ -133,8 +136,8 @@ test('export includes all models with correct structure', function () {
 
     $data = (new DataExporter)->export();
 
-    expect($data)->toHaveKeys(['meta', 'profile', 'spending_plans', 'net_worth_accounts', 'rich_life_vision_categories', 'rich_life_visions', 'expense_accounts']);
-    expect($data['meta'])->toHaveKeys(['app', 'migration', 'exported_at']);
+    expect($data)->toHaveKeys(['meta', 'profile', 'spending_plans', 'net_worth_accounts', 'rich_life_vision_categories', 'rich_life_visions', 'expense_accounts', 'windfall_plan', 'debt_scenarios']);
+    expect($data['meta'])->toHaveKeys(['app', 'migration', 'exported_at', 'format']);
     expect($data['meta']['app'])->toBe('Astute Money');
     expect($data['spending_plans'])->toHaveCount(1);
     expect($data['spending_plans'][0]['items'])->toHaveCount(1);
@@ -143,6 +146,37 @@ test('export includes all models with correct structure', function () {
     expect($data['rich_life_visions'])->toHaveCount(1);
     expect($data['expense_accounts'])->toHaveCount(1);
     expect($data['expense_accounts'][0]['expenses'])->toHaveCount(1);
+});
+
+test('export marks backup format version 2', function () {
+    expect((new DataExporter)->export()['meta']['format'])->toBe(2);
+});
+
+test('export includes emergency fund months on profile', function () {
+    Profile::instance()->update(['emergency_fund_months' => 9]);
+
+    expect((new DataExporter)->export()['profile']['emergency_fund_months'])->toBe(9);
+});
+
+test('export includes windfall plan splits', function () {
+    WindfallPlan::instance()->update(['savings_percent' => 40, 'investments_percent' => 40, 'guilt_free_percent' => 10, 'debt_percent' => 10]);
+
+    expect((new DataExporter)->export()['windfall_plan'])->toBe([
+        'savings_percent' => 40, 'investments_percent' => 40, 'guilt_free_percent' => 10, 'debt_percent' => 10,
+    ]);
+});
+
+test('export includes debt scenarios in sort order', function () {
+    DebtScenario::factory()->create(['name' => 'Aggressive', 'strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3, 'sort_order' => 1]);
+    DebtScenario::factory()->create(['name' => 'Baseline', 'strategy' => 'avalanche', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0]);
+
+    $scenarios = (new DataExporter)->export()['debt_scenarios'];
+
+    expect(array_column($scenarios, 'name'))->toBe(['Baseline', 'Aggressive']);
+    expect($scenarios[1])->toBe([
+        'name' => 'Aggressive', 'strategy' => 'snowball', 'extra_payment_cents' => 50000,
+        'lump_sum_cents' => 200000, 'lump_sum_month' => 3, 'sort_order' => 1,
+    ]);
 });
 
 test('export includes metadata with latest migration', function () {

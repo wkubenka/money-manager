@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\DebtScenario;
 use App\Models\ExpenseAccount;
 use App\Models\NetWorthAccount;
 use App\Models\Profile;
 use App\Models\RichLifeVision;
 use App\Models\RichLifeVisionCategory;
 use App\Models\SpendingPlan;
+use App\Models\WindfallPlan;
 use Illuminate\Support\Facades\DB;
 
 class DataExporter
@@ -23,6 +25,8 @@ class DataExporter
             'rich_life_vision_categories' => $this->exportRichLifeVisionCategories(),
             'rich_life_visions' => $this->exportRichLifeVisions(),
             'expense_accounts' => $this->exportExpenseAccounts(),
+            'windfall_plan' => $this->exportWindfallPlan(),
+            'debt_scenarios' => $this->exportDebtScenarios(),
         ];
     }
 
@@ -37,6 +41,7 @@ class DataExporter
             'app' => 'Astute Money',
             'migration' => $latestMigration,
             'exported_at' => now()->toIso8601String(),
+            'format' => 2,
         ];
     }
 
@@ -50,6 +55,7 @@ class DataExporter
             'retirement_age' => $profile->retirement_age,
             'expected_return' => $profile->expected_return,
             'withdrawal_rate' => $profile->withdrawal_rate,
+            'emergency_fund_months' => $profile->emergency_fund_months,
         ];
     }
 
@@ -103,6 +109,36 @@ class DataExporter
             'sort_order' => $vision->sort_order,
             'category_name' => $vision->category?->name,
         ])->toArray();
+    }
+
+    /** @return array{savings_percent: int, investments_percent: int, guilt_free_percent: int, debt_percent: int} */
+    private function exportWindfallPlan(): array
+    {
+        $windfallPlan = WindfallPlan::instance();
+
+        return [
+            'savings_percent' => $windfallPlan->savings_percent,
+            'investments_percent' => $windfallPlan->investments_percent,
+            'guilt_free_percent' => $windfallPlan->guilt_free_percent,
+            'debt_percent' => $windfallPlan->debt_percent,
+        ];
+    }
+
+    /** @return list<array{name: string, strategy: string, extra_payment_cents: int, lump_sum_cents: int, lump_sum_month: int, sort_order: int}> */
+    private function exportDebtScenarios(): array
+    {
+        return DebtScenario::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DebtScenario $scenario) => [
+                'name' => $scenario->name,
+                'strategy' => $scenario->strategy,
+                'extra_payment_cents' => $scenario->extra_payment_cents,
+                'lump_sum_cents' => $scenario->lump_sum_cents,
+                'lump_sum_month' => $scenario->lump_sum_month,
+                'sort_order' => $scenario->sort_order,
+            ])->toArray();
     }
 
     /** @return list<array<string, mixed>> */
