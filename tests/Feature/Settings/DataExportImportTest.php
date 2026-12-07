@@ -535,16 +535,16 @@ test('import restores windfall plan splits', function () {
 
 test('import restores debt scenarios', function () {
     $data = buildValidBackupData(['debt_scenarios' => [
-        ['name' => 'Baseline', 'strategy' => 'avalanche', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0],
         ['name' => 'Aggressive', 'strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3, 'sort_order' => 1],
+        ['name' => 'Baseline', 'strategy' => 'avalanche', 'extra_payment_cents' => 0, 'lump_sum_cents' => 0, 'lump_sum_month' => 1, 'sort_order' => 0],
     ]]);
     $data['meta']['migration'] = '2026_05_09_151103_add_emergency_fund_months_to_profiles_table';
 
     (new DataImporter)->import($data);
 
     expect(DebtScenario::orderBy('sort_order')->pluck('name')->all())->toBe(['Baseline', 'Aggressive']);
-    expect(DebtScenario::firstWhere('name', 'Aggressive')->only(['strategy', 'extra_payment_cents', 'lump_sum_cents', 'lump_sum_month']))
-        ->toBe(['strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3]);
+    expect(DebtScenario::firstWhere('name', 'Aggressive')->only(['strategy', 'extra_payment_cents', 'lump_sum_cents', 'lump_sum_month', 'sort_order']))
+        ->toBe(['strategy' => 'snowball', 'extra_payment_cents' => 50000, 'lump_sum_cents' => 200000, 'lump_sum_month' => 3, 'sort_order' => 1]);
 });
 
 test('import validates debt scenario strategy', function () {
@@ -559,6 +559,12 @@ test('import validates windfall plan percentages', function () {
     $data = buildValidBackupData([
         'windfall_plan' => ['savings_percent' => 101, 'investments_percent' => 0, 'guilt_free_percent' => 0, 'debt_percent' => 0],
     ]);
+
+    expect((new DataImporter)->validate($data))->not->toBeEmpty();
+});
+
+test('import rejects an empty windfall plan', function () {
+    $data = buildValidBackupData(['windfall_plan' => []]);
 
     expect((new DataImporter)->validate($data))->not->toBeEmpty();
 });

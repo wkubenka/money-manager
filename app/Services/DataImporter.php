@@ -79,7 +79,7 @@ class DataImporter
             'expense_accounts.*.expenses.*.is_imported' => 'sometimes|boolean',
             'expense_accounts.*.expenses.*.reference_number' => 'sometimes|nullable|string|max:255',
 
-            'windfall_plan' => 'sometimes|array',
+            'windfall_plan' => 'sometimes|required|array',
             'windfall_plan.savings_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
             'windfall_plan.investments_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
             'windfall_plan.guilt_free_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
