@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Enums\AccountCategory;
 use App\Enums\SpendingCategory;
+use App\Models\DebtScenario;
 use App\Models\ExpenseAccount;
 use App\Models\NetWorthAccount;
 use App\Models\Profile;
 use App\Models\RichLifeVision;
 use App\Models\RichLifeVisionCategory;
 use App\Models\SpendingPlan;
+use App\Models\WindfallPlan;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,6 +36,7 @@ class DataImporter
             'profile.retirement_age' => 'nullable|integer|min:1',
             'profile.expected_return' => 'nullable|numeric',
             'profile.withdrawal_rate' => 'nullable|numeric',
+            'profile.emergency_fund_months' => 'sometimes|integer|min:1|max:24',
 
             'spending_plans' => 'present|array',
             'spending_plans.*.name' => 'required|string|max:255',
@@ -75,6 +78,20 @@ class DataImporter
             'expense_accounts.*.expenses.*.date' => 'required|date_format:Y-m-d',
             'expense_accounts.*.expenses.*.is_imported' => 'sometimes|boolean',
             'expense_accounts.*.expenses.*.reference_number' => 'sometimes|nullable|string|max:255',
+
+            'windfall_plan' => 'sometimes|required|array',
+            'windfall_plan.savings_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
+            'windfall_plan.investments_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
+            'windfall_plan.guilt_free_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
+            'windfall_plan.debt_percent' => 'required_with:windfall_plan|integer|min:0|max:100',
+
+            'debt_scenarios' => 'sometimes|array',
+            'debt_scenarios.*.name' => 'required|string|max:255',
+            'debt_scenarios.*.strategy' => ['required', Rule::in(['avalanche', 'snowball'])],
+            'debt_scenarios.*.extra_payment_cents' => 'required|integer|min:0',
+            'debt_scenarios.*.lump_sum_cents' => 'required|integer|min:0',
+            'debt_scenarios.*.lump_sum_month' => 'required|integer|min:1',
+            'debt_scenarios.*.sort_order' => 'required|integer|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -132,6 +149,12 @@ class DataImporter
             }
             if (Schema::hasTable('expense_accounts')) {
                 $this->importExpenseAccounts($data['expense_accounts']);
+            }
+            if (Schema::hasTable('windfall_plan') && isset($data['windfall_plan'])) {
+                $this->importWindfallPlan($data['windfall_plan']);
+            }
+            if (Schema::hasTable('debt_scenarios') && isset($data['debt_scenarios'])) {
+                $this->importDebtScenarios($data['debt_scenarios']);
             }
         });
 
@@ -198,12 +221,44 @@ class DataImporter
 
     private function importProfile(array $data): void
     {
-        Profile::instance()->update([
+        $attributes = [
             'date_of_birth' => $data['date_of_birth'],
             'retirement_age' => $data['retirement_age'],
             'expected_return' => $data['expected_return'],
             'withdrawal_rate' => $data['withdrawal_rate'],
+        ];
+
+        if (array_key_exists('emergency_fund_months', $data) && Schema::hasColumn('profiles', 'emergency_fund_months')) {
+            $attributes['emergency_fund_months'] = $data['emergency_fund_months'];
+        }
+
+        Profile::instance()->update($attributes);
+    }
+
+    /** @param  array{savings_percent: int, investments_percent: int, guilt_free_percent: int, debt_percent: int}  $data */
+    private function importWindfallPlan(array $data): void
+    {
+        WindfallPlan::create([
+            'savings_percent' => $data['savings_percent'],
+            'investments_percent' => $data['investments_percent'],
+            'guilt_free_percent' => $data['guilt_free_percent'],
+            'debt_percent' => $data['debt_percent'],
         ]);
+    }
+
+    /** @param  list<array{name: string, strategy: string, extra_payment_cents: int, lump_sum_cents: int, lump_sum_month: int, sort_order: int}>  $scenarios */
+    private function importDebtScenarios(array $scenarios): void
+    {
+        foreach ($scenarios as $scenarioData) {
+            DebtScenario::create([
+                'name' => $scenarioData['name'],
+                'strategy' => $scenarioData['strategy'],
+                'extra_payment_cents' => $scenarioData['extra_payment_cents'],
+                'lump_sum_cents' => $scenarioData['lump_sum_cents'],
+                'lump_sum_month' => $scenarioData['lump_sum_month'],
+                'sort_order' => $scenarioData['sort_order'],
+            ]);
+        }
     }
 
     private function importSpendingPlans(array $plans): void
