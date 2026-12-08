@@ -4,7 +4,7 @@ import type { Db, DocumentInfo, SqlValue } from '../db/types';
 import type { FileStat } from '../files/types';
 import { DocumentError, ReadOnlyError } from './errors';
 import { applyInvariants } from './invariants';
-import { readLock, removeLock, writeLock } from './lock';
+import { isForeignFreshLock, readLock, removeLock, writeLock, type LockInfo } from './lock';
 import { readMeta, stampMeta } from './meta';
 import { fileLabel, serverLabel } from './naming';
 import { APPLICATION_ID, SCHEMA_VERSION, migrate } from './schema';
@@ -41,11 +41,13 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 /**
  * One open `.astute` document. SQLite only ever opens the local working copy; the target on the share is
  * copied in, and every change is written back as a `VACUUM INTO` snapshot published atomically over it.
+ * A lock file next to the target tells the other Mac the file is open here; the target is watched for the
+ * other Mac's saves, and the lock is let go while this Mac is idle.
  * Public methods and timer callbacks run one at a time through a promise queue.
  */
 export class DocumentSession {
   readonly view: Readable<SessionView>;
-  /** The open document for features: selects pass through; writes need an open, editable document. */
+  /** The open document for features: calls wait out a reload or idle resume; writes need it open and editable. */
   readonly db: Db;
 
   private readonly deps: SessionDeps;
@@ -58,6 +60,15 @@ export class DocumentSession {
   private version = 0;
   private changeSeq = 0;
   private readonly inFlightWrites = new Set<Promise<unknown>>();
+  /** Our lock is on the share (taken on an editable open; let go while idle and on close). */
+  private lockHeld = false;
+  /** The lock was let go for idleness and no resume has been asked for yet. */
+  private idleReleased = false;
+  private lastActivity = 0;
+  /** A reload or idle resume in progress: db calls wait for it, since it may swap the working copy. */
+  private barrier: Promise<void> | null = null;
+  /** What the lock warning covers, so Cancel can go back to it while its document is still open. */
+  private viewBehindWarning: SessionView | null = null;
   private queue: Promise<void> = Promise.resolve();
   private recordWrites: Promise<void> = Promise.resolve();
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -90,7 +101,10 @@ export class DocumentSession {
     return this.enqueue(() => this.createDocument(target));
   }
 
-  /** Rejects with `DocumentError` for a file that isn't Astute or is too new; the open document is then untouched. */
+  /**
+   * Rejects with `DocumentError` for a file that isn't Astute or is too new; the open document is then untouched.
+   * If the other Mac holds the file, it shows the lock warning instead, again leaving the open document alone.
+   */
   openFile(target: string, opts: OpenOptions = {}): Promise<void> {
     return this.enqueue(() => this.openDocument(target, opts));
   }
@@ -105,6 +119,38 @@ export class DocumentSession {
       this.setView({ kind: 'none', error: null });
       return { unsavedChanges };
     });
+  }
+
+  /** Compares the target with what was loaded (on window focus; the poll does the same). */
+  checkForChanges(): Promise<void> {
+    return this.enqueue(() => this.checkTarget());
+  }
+
+  /** The user is here. After an idle release this re-checks the file and retakes the lock; writes wait for it. */
+  noteActivity(): void {
+    this.lastActivity = this.now();
+    if (!this.idleReleased) return;
+    this.idleReleased = false;
+    this.raiseBarrier(this.runInBackground(() => this.resume()));
+  }
+
+  /** Back to the document that is still open (the warning was for another file), else the welcome screen. */
+  cancelLockWarning(): void {
+    if (this.current.kind !== 'lockWarning') return;
+    const doc = this.doc;
+    const behind = this.viewBehindWarning;
+    this.viewBehindWarning = null;
+    if (!doc || !behind) return this.setView({ kind: 'none', error: null });
+    this.setView(behind);
+    // A write that was in flight when the warning went up couldn't update the view or be written back.
+    if (this.isEditable() && doc.record.pending) {
+      this.updateView(doc, this.saveFields(doc));
+      this.scheduleWriteBack();
+    }
+  }
+
+  dismissNotice(): void {
+    if (this.doc) this.updateView(this.doc, { notice: null });
   }
 
   /** Resolves once the queue is empty, including work queued while waiting. */
@@ -124,8 +170,21 @@ export class DocumentSession {
     return result;
   }
 
-  private runFromTimer(op: () => Promise<void>): void {
-    this.enqueue(op).catch((e: unknown) => console.error('Astute Money:', e));
+  /** Queues work nobody awaits (timers, activity). Unexpected errors are logged; the result never rejects. */
+  private runInBackground(op: () => Promise<void>): Promise<void> {
+    return this.enqueue(op).catch((e: unknown) => console.error('Astute Money:', e));
+  }
+
+  /** Holds db calls until `work` is done. Holds stack: a new one also waits for the one before. */
+  private raiseBarrier(work: Promise<void>): void {
+    const barrier: Promise<void> = Promise.allSettled([this.barrier, work]).then(() => {
+      if (this.barrier === barrier) this.barrier = null;
+    });
+    this.barrier = barrier;
+  }
+
+  private async passBarrier(): Promise<void> {
+    while (this.barrier) await this.barrier;
   }
 
   // Guarded db and change tracking.
@@ -133,7 +192,8 @@ export class DocumentSession {
   private guardedDb(): Db {
     const { driver } = this.deps;
     return {
-      select<T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]) {
+      select: async <T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]> => {
+        if (this.barrier) await this.passBarrier();
         return driver.select<T>(sql, params);
       },
       execute: (sql, params) => this.guardedWrite(() => driver.execute(sql, params)),
@@ -142,6 +202,10 @@ export class DocumentSession {
   }
 
   private async guardedWrite<T>(write: () => Promise<T>): Promise<T> {
+    // A write is activity too: after an idle release it retakes the file first.
+    if (this.idleReleased) this.noteActivity();
+    // Counted as in flight only after the wait, so a close queued ahead of a resume can't deadlock on it.
+    if (this.barrier) await this.passBarrier();
     if (!this.acceptsWrites()) throw new ReadOnlyError();
     const op = write().then(async (result) => {
       await this.markDirty();
@@ -179,7 +243,7 @@ export class DocumentSession {
     this.clearDebounce();
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
-      this.runFromTimer(() => this.writeBack());
+      void this.runInBackground(() => this.writeBack());
     }, this.timings.debounceMs);
   }
 
@@ -190,26 +254,34 @@ export class DocumentSession {
 
   // Opening and creating.
 
-  private async openDocument(target: string, _opts: OpenOptions): Promise<void> {
+  /**
+   * Opens the target editable, unless the other Mac has it: then it shows the lock warning and the current
+   * document stays as it is. `readOnly` opens a fresh copy without taking the lock; `ignoreLock` takes it anyway.
+   */
+  private async openDocument(target: string, opts: OpenOptions): Promise<void> {
     // Flush first, so reopening the current file copies in its latest save rather than the one before.
     await this.writeBack();
     const paths = await this.workingPaths(target);
     await this.deps.files.cleanupTemps(target, STALE_TEMP_MS);
-    // Lock check goes here (opts.ignoreLock, opts.readOnly). A pending working copy will be opened as-is
-    // rather than replaced by the target.
+    if (!opts.readOnly && !opts.ignoreLock) {
+      const lock = await this.foreignLock(target);
+      if (lock) return this.showLockWarning(target, lock);
+    }
+    // A pending working copy will be opened as-is rather than replaced by the target (read-only opens too).
     const baseline = await this.copyTargetIn(target, paths.theirs);
     const info = await this.validate(paths.theirs);
-    await this.replaceDocument(async () => {
+    const editable = !opts.readOnly;
+    await this.replaceDocument(target, async () => {
       await this.deps.files.copy(paths.theirs, paths.db);
       const invariantsChanged = await this.prepareWorkingCopy(paths.db);
-      await this.activate(await this.newDoc(target, paths, baseline, false));
-      if (info.userVersion < SCHEMA_VERSION || invariantsChanged) await this.markDirty();
+      await this.activate(await this.newDoc(target, paths, baseline, false), editable);
+      if (editable && (info.userVersion < SCHEMA_VERSION || invariantsChanged)) await this.markDirty();
     });
   }
 
   private async createDocument(target: string): Promise<void> {
     const paths = await this.workingPaths(target);
-    await this.replaceDocument(async () => {
+    await this.replaceDocument(target, async () => {
       await this.deps.files.remove(paths.db);
       await this.prepareWorkingCopy(paths.db);
       const doc = await this.newDoc(target, paths, null, true);
@@ -219,17 +291,25 @@ export class DocumentSession {
   }
 
   /** Closes the current document, then runs `open`; if that fails, falls back to the welcome screen. */
-  private async replaceDocument(open: () => Promise<void>): Promise<void> {
+  private async replaceDocument(target: string, open: () => Promise<void>): Promise<void> {
     await this.closeDocument();
     try {
       await open();
     } catch (e) {
-      this.stopTimers();
-      this.doc = null;
-      await this.deps.driver.close().catch(noop);
-      this.setView({ kind: 'none', error: errorMessage(e) });
+      await this.abandon(target, e);
       throw e;
     }
+  }
+
+  /** Opening or reloading failed after the old working copy was let go: drop the document and show the error. */
+  private async abandon(target: string, e: unknown): Promise<void> {
+    this.stopTimers();
+    this.doc = null;
+    if (this.lockHeld) await this.releaseLock(target);
+    this.lockHeld = false;
+    this.idleReleased = false;
+    await this.deps.driver.close().catch(noop);
+    this.setView({ kind: 'none', error: errorMessage(e) });
   }
 
   private async workingPaths(target: string): Promise<WorkingPaths> {
@@ -289,18 +369,22 @@ export class DocumentSession {
     return doc;
   }
 
-  /** Takes the lock, starts the timers, remembers the file and shows it open and editable. */
-  private async activate(doc: OpenDoc): Promise<void> {
-    await this.writeOurLock(doc.target);
-    this.startTimers();
+  /**
+   * Starts the timers, remembers the file and shows it open. Editable takes the lock; read-only is the
+   * answer to the lock warning, so it leaves the other Mac's lock alone.
+   */
+  private async activate(doc: OpenDoc, editable = true): Promise<void> {
+    if (editable) await this.takeLock(doc.target);
+    this.startTimers(editable);
     await this.rememberFile(doc.target);
     const meta = await readMeta(this.deps.driver);
     this.doc = doc;
+    this.lastActivity = this.now();
     this.setView({
       kind: 'open',
       targetPath: doc.target,
-      mode: 'editable',
-      readOnlyReason: null,
+      mode: editable ? 'editable' : 'readOnly',
+      readOnlyReason: editable ? null : 'openElsewhere',
       meta,
       server: serverLabel(doc.record.smbSource),
       notice: null,
@@ -403,6 +487,8 @@ export class DocumentSession {
     } finally {
       this.doc = null;
       this.closing = false;
+      this.lockHeld = false;
+      this.idleReleased = false;
     }
   }
 
@@ -416,28 +502,179 @@ export class DocumentSession {
     }
   }
 
+  // The other Mac: lock, watching the target, idle release.
+
+  /**
+   * The other Mac's fresh lock on the target, or null. A fresh lock from this computer is left over from before
+   * a relaunch (one instance per Mac), so it doesn't count.
+   */
+  private async foreignLock(target: string): Promise<LockInfo | null> {
+    const lock = await readLock(this.deps.files, target);
+    const { instanceId, computerName } = this.deps;
+    const fresh = isForeignFreshLock(lock, instanceId, this.now(), this.timings.lockStaleMs);
+    return fresh && lock?.computer !== computerName ? lock : null;
+  }
+
+  private showLockWarning(targetPath: string, lock: LockInfo): void {
+    // A warning for yet another file (from the File menu) still covers the same document.
+    if (this.current.kind !== 'lockWarning') this.viewBehindWarning = this.doc ? this.current : null;
+    this.setView({ kind: 'lockWarning', targetPath, lock });
+  }
+
+  private async takeLock(target: string): Promise<void> {
+    await this.writeOurLock(target);
+    this.lockHeld = true;
+  }
+
+  /** Editable with the lock held, or read-only because the other Mac has it: the target's saves are followed. */
+  private isWatching(): boolean {
+    const v = this.current;
+    if (v.kind !== 'open') return false;
+    return v.mode === 'editable' ? this.lockHeld : v.readOnlyReason === 'openElsewhere';
+  }
+
+  /** Compares the target with the baseline and follows it if it changed. */
+  private async checkTarget(): Promise<void> {
+    const doc = this.doc;
+    if (!doc || !this.isWatching()) return;
+    const stat = await this.statTarget(doc.target);
+    if (stat === null) return this.goOffline(doc);
+    if (isChanged(stat, doc.record.baseline)) await this.followTarget(doc);
+  }
+
+  /** The target changed: with pending changes it's a conflict; with nothing pending or in flight, reload. */
+  private async followTarget(doc: OpenDoc): Promise<void> {
+    if (doc.record.pending) return this.showConflict(doc);
+    // A write in flight will mark the document pending, and its write-back will find the change.
+    if (this.inFlightWrites.size > 0) return;
+    const reload = this.reload(doc);
+    this.raiseBarrier(reload);
+    await reload;
+  }
+
+  /**
+   * Replaces the working copy with the target's latest save. Nothing is pending and db calls wait behind the
+   * caller's barrier. The baseline is the stat that matched the copy. A target that can't be copied takes the
+   * document offline; one that can't be opened (or a local failure) closes it with the error.
+   */
+  private async reload(doc: OpenDoc): Promise<void> {
+    const { driver, files, computerName } = this.deps;
+    let baseline: FileStat;
+    try {
+      baseline = await this.copyTargetIn(doc.target, doc.paths.theirs);
+    } catch {
+      return this.goOffline(doc);
+    }
+    try {
+      const info = await this.validate(doc.paths.theirs);
+      await driver.close();
+      await files.copy(doc.paths.theirs, doc.paths.db);
+      const invariantsChanged = await this.prepareWorkingCopy(doc.paths.db);
+      doc.record = { ...doc.record, baseline, pending: false };
+      await this.persistRecord(doc);
+      const meta = await readMeta(driver);
+      const by = meta.lastSavedBy;
+      this.version++;
+      this.updateView(doc, {
+        meta,
+        version: this.version,
+        ...this.saveFields(doc),
+        ...(by && by !== computerName ? { notice: `Loaded changes from ${by}.` } : {}),
+      });
+      if (this.isEditable() && (info.userVersion < SCHEMA_VERSION || invariantsChanged)) await this.markDirty();
+    } catch (e) {
+      await this.abandon(doc.target, e);
+    }
+  }
+
+  /** After `idleMs` without activity: write back, then let go of the lock so the other Mac can open the file. */
+  private async releaseIfIdle(): Promise<void> {
+    const doc = this.doc;
+    const idle = () => this.now() - this.lastActivity >= this.timings.idleMs;
+    if (!doc || !this.lockHeld || !this.isEditable() || !idle()) return;
+    await Promise.allSettled([...this.inFlightWrites]);
+    await this.writeBack();
+    // Activity or a write during the flush means someone is here; offline or a conflict keeps things as they are.
+    const busy = doc.record.pending || this.inFlightWrites.size > 0;
+    if (doc !== this.doc || !this.isEditable() || !idle() || busy) return;
+    // From here, a write asks for a resume and waits for it.
+    this.lockHeld = false;
+    this.idleReleased = true;
+    this.stopHeartbeat();
+    await this.releaseLock(doc.target);
+  }
+
+  /**
+   * Activity after an idle release: re-check the target, then retake the lock. If the other Mac took the file
+   * meanwhile, the document closes behind the lock warning. Db calls wait behind `noteActivity`'s barrier.
+   */
+  private async resume(): Promise<void> {
+    const doc = this.doc;
+    if (!doc || !this.isEditable()) return;
+    try {
+      const stat = await this.statTarget(doc.target);
+      if (stat === null) return this.goOffline(doc);
+      const lock = await this.foreignLock(doc.target);
+      if (lock) {
+        await this.closeDocument();
+        return this.showLockWarning(doc.target, lock);
+      }
+      if (isChanged(stat, doc.record.baseline)) await this.followTarget(doc);
+      if (doc !== this.doc || !this.isEditable()) return;
+      await this.takeLock(doc.target);
+      this.startHeartbeat();
+    } catch {
+      this.goOffline(doc);
+    }
+  }
+
   // Timers.
 
-  private startTimers(): void {
-    this.heartbeatTimer ??= setInterval(() => this.runFromTimer(() => this.heartbeat()), this.timings.heartbeatMs);
-    this.pollTimer ??= setInterval(() => this.runFromTimer(() => this.poll()), this.timings.pollMs);
+  private startTimers(heartbeat: boolean): void {
+    if (heartbeat) this.startHeartbeat();
+    this.pollTimer ??= setInterval(() => void this.runInBackground(() => this.poll()), this.timings.pollMs);
+  }
+
+  private startHeartbeat(): void {
+    this.heartbeatTimer ??= setInterval(
+      () => void this.runInBackground(() => this.heartbeat()),
+      this.timings.heartbeatMs,
+    );
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
   }
 
   private stopTimers(): void {
     this.clearDebounce();
-    if (this.heartbeatTimer !== null) clearInterval(this.heartbeatTimer);
+    this.stopHeartbeat();
     if (this.pollTimer !== null) clearInterval(this.pollTimer);
-    this.heartbeatTimer = null;
     this.pollTimer = null;
   }
 
-  /** Keeps our lock fresh. A failure (server gone) just lets the lock age. */
+  /**
+   * Keeps our lock fresh while we hold it (also behind a lock warning or conflict screen), but never takes it
+   * back from another instance whose lock is fresh. A failure (server gone) just lets the lock age.
+   */
   private async heartbeat(): Promise<void> {
-    if (this.doc) await this.writeOurLock(this.doc.target).catch(noop);
+    const doc = this.doc;
+    if (!doc || !this.lockHeld) return;
+    try {
+      const lock = await readLock(this.deps.files, doc.target);
+      if (isForeignFreshLock(lock, this.deps.instanceId, this.now(), this.timings.lockStaleMs)) return;
+      await this.writeOurLock(doc.target);
+    } catch {
+      // The server may be gone.
+    }
   }
 
-  /** Periodic tick: watching for the other Mac's saves and idle release hook in here. */
-  private async poll(): Promise<void> {}
+  /** Periodic tick: picks up the other Mac's saves, then lets go of the file if this Mac is idle. */
+  private async poll(): Promise<void> {
+    await this.checkTarget();
+    await this.releaseIfIdle();
+  }
 
   // Small helpers.
 
