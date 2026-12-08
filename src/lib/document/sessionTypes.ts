@@ -26,6 +26,8 @@ export type SessionView =
       targetPath: string;
       mode: 'editable' | 'readOnly';
       readOnlyReason: 'unreachable' | 'openElsewhere' | null;
+      /** The lock holder's computer when read-only because of `openElsewhere`; null otherwise. */
+      lockedBy: string | null;
       saveState: SaveState;
       meta: DocumentMeta;
       hasPendingChanges: boolean;

@@ -23,6 +23,8 @@ const OTHER_INSTANCE = 'other-mac-instance';
 export interface HarnessOptions {
   smbSource?: string | null;
   timings?: Partial<Timings>;
+  /** The target's file name on the share (default `My Money.astute`). */
+  fileName?: string;
 }
 
 export type Harness = ReturnType<typeof makeHarness>;
@@ -41,7 +43,7 @@ export function makeHarness(opts: HarnessOptions = {}) {
   const scratch = path.join(root, 'scratch');
   fs.mkdirSync(shareRoot);
   fs.mkdirSync(scratch);
-  const target = path.join(shareRoot, 'My Money.astute');
+  const target = path.join(shareRoot, opts.fileName ?? 'My Money.astute');
 
   const driver = new NodeDbDriver();
   const files = new NodeFileStore({ shareRoot, smbSource: opts.smbSource });
@@ -97,15 +99,16 @@ export function makeHarness(opts: HarnessOptions = {}) {
     });
   }
 
-  /** Copies the target off the share so tests can read it without touching the share path. */
-  function probeTarget(): string {
+  /** Copies a file off the share so tests can read it without touching the share path. */
+  function probe(file: string = target): string {
     const copy = scratchFile();
-    fs.copyFileSync(target, copy);
+    fs.copyFileSync(file, copy);
     return copy;
   }
 
-  function targetRows<T = Record<string, SqlValue>>(sql: string, params: SqlValue[] = []): T[] {
-    const copy = probeTarget();
+  /** Runs a query on a scratch copy of any file (a conflict copy, a Save As target, a working copy). */
+  function fileRows<T = Record<string, SqlValue>>(file: string, sql: string, params: SqlValue[] = []): T[] {
+    const copy = probe(file);
     const db = new Database(copy, { readonly: true });
     try {
       return db.prepare(sql).all(...params) as T[];
@@ -115,8 +118,12 @@ export function makeHarness(opts: HarnessOptions = {}) {
     }
   }
 
+  function targetRows<T = Record<string, SqlValue>>(sql: string, params: SqlValue[] = []): T[] {
+    return fileRows<T>(target, sql, params);
+  }
+
   async function inspectTarget(): Promise<DocumentInfo> {
-    const copy = probeTarget();
+    const copy = probe();
     try {
       return await new NodeDbDriver().inspect(copy);
     } finally {
@@ -170,6 +177,7 @@ export function makeHarness(opts: HarnessOptions = {}) {
     target,
     otherMac,
     seedTarget,
+    fileRows,
     targetRows,
     inspectTarget,
     gatePublish,

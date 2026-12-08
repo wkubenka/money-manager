@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_START, makeHarness, type Harness } from '../testing/harness';
 import { DocumentError, ReadOnlyError } from './errors';
 import { readLock, writeLock, type LockInfo } from './lock';
@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await h.dispose();
+  vi.restoreAllMocks();
 });
 
 const addAccount = (name: string) =>
@@ -91,7 +92,7 @@ describe('DocumentSession and the other Mac', () => {
 
     await h.session.openFile(h.target);
 
-    expect(h.openView()).toMatchObject({ mode: 'editable', readOnlyReason: null });
+    expect(h.openView()).toMatchObject({ mode: 'editable', readOnlyReason: null, lockedBy: null });
     expect(await lockOnShare()).toEqual(ourLock(T0));
   });
 
@@ -130,6 +131,7 @@ describe('DocumentSession and the other Mac', () => {
       targetPath: h.target,
       mode: 'readOnly',
       readOnlyReason: 'openElsewhere',
+      lockedBy: 'Other Mac',
       saveState: 'saved',
       hasPendingChanges: false,
       meta: { lastSavedBy: 'Other Mac' },
@@ -267,10 +269,23 @@ describe('DocumentSession and the other Mac', () => {
     expect(h.openView()).toMatchObject({
       mode: 'readOnly',
       readOnlyReason: 'openElsewhere',
+      lockedBy: 'Other Mac',
       notice: 'Loaded changes from Other Mac.',
       version: 1,
     });
     expect(await lockOnShare()).toEqual(theirLock(T0));
+  });
+
+  it('read-only names whoever holds the lock when the other Mac saves', async () => {
+    await h.seedTarget();
+    await h.otherMac.holdLock();
+    await h.session.openFile(h.target, { readOnly: true });
+    await writeLock(h.files, h.target, { computer: 'Spare iMac', instanceId: 'spare-imac', heartbeatAt: T0 });
+    await theirEdit('Theirs');
+
+    await h.advance(pollMs);
+
+    expect(h.openView()).toMatchObject({ readOnlyReason: 'openElsewhere', lockedBy: 'Spare iMac', version: 1 });
   });
 
   it('idle flushes and releases the lock', async () => {
@@ -320,6 +335,21 @@ describe('DocumentSession and the other Mac', () => {
     expect(await lockOnShare()).toEqual(theirLock(T0 + idleMs));
     h.session.cancelLockWarning();
     expect(h.view()).toEqual({ kind: 'none', error: null });
+  });
+
+  it('a resume that fails after closing the document shows the error, not a dead editable view', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await openAndIdle();
+    await h.otherMac.holdLock();
+    h.driver.close = () => Promise.reject(new Error('disk I/O error'));
+
+    h.session.noteActivity();
+    await h.session.settled();
+
+    Reflect.deleteProperty(h.driver, 'close');
+    expect(logged).toHaveBeenCalledOnce();
+    expect(h.view()).toEqual({ kind: 'none', error: 'disk I/O error' });
+    await expect(addAccount('Mine')).rejects.toBeInstanceOf(ReadOnlyError);
   });
 
   it('a write after idle waits for the resume', async () => {

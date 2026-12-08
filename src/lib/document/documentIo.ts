@@ -3,15 +3,18 @@ import type { FileStat } from '../files/types';
 import { DocumentError } from './errors';
 import { applyInvariants } from './invariants';
 import { isForeignFreshLock, readLock, removeLock, writeLock, type LockInfo } from './lock';
-import { fileLabel } from './naming';
+import { stampMeta } from './meta';
+import { conflictCopyPath, fileLabel } from './naming';
 import { APPLICATION_ID, SCHEMA_VERSION, migrate } from './schema';
 import type { SessionDeps, Timings } from './sessionTypes';
-import { isChanged, pathsFor, workingIdFor } from './workingCopy';
+import { isChanged, loadRecord, pathsFor, workingIdFor, type WorkingCopyRecord } from './workingCopy';
 
 export type WorkingPaths = ReturnType<typeof pathsFor>;
 
 /** Copying the target in is retried while its stat changes underneath. */
 const COPY_TRIES = 3;
+/** How often the target is checked for while waiting for a share to mount. */
+const MOUNT_CHECK_MS = 500;
 
 /**
  * The file and SQLite steps `DocumentSession` is built from. Holds no session state: everything comes from
@@ -33,6 +36,10 @@ export class DocumentIo {
     return pathsFor(this.deps.workingDir, await workingIdFor(target));
   }
 
+  loadRecord(paths: WorkingPaths): Promise<WorkingCopyRecord | null> {
+    return loadRecord(this.deps.files, paths.record);
+  }
+
   /** `null` when the target is missing or the server can't be reached. */
   async statTarget(target: string): Promise<FileStat | null> {
     try {
@@ -40,6 +47,25 @@ export class DocumentIo {
     } catch {
       return null;
     }
+  }
+
+  async exists(path: string): Promise<boolean> {
+    return (await this.statTarget(path)) !== null;
+  }
+
+  /**
+   * Asks macOS to mount the share (it uses the Keychain and may prompt), then checks for the target every
+   * 500 ms for up to `reconnectWaitMs`. Returns its stat, or null if it never appeared.
+   */
+  async waitForTarget(target: string, smbSource: string): Promise<FileStat | null> {
+    // A share that can't be opened just never appears.
+    await this.deps.files.openSmb(smbSource).catch(() => {});
+    for (let waited = 0; waited < this.timings.reconnectWaitMs; waited += MOUNT_CHECK_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MOUNT_CHECK_MS));
+      const stat = await this.statTarget(target);
+      if (stat) return stat;
+    }
+    return null;
   }
 
   /**
@@ -82,6 +108,28 @@ export class DocumentIo {
     return (await this.totalChanges()) > before;
   }
 
+  /**
+   * A new file is about to replace the target and its working copy. If that working copy holds changes that
+   * never reached the share, they're kept next to the target as a conflict copy first; if that fails, nothing
+   * is replaced.
+   */
+  async keepUnsavedChanges(target: string, paths: WorkingPaths): Promise<void> {
+    const record = await this.loadRecord(paths);
+    if (!record?.pending || !(await this.exists(paths.db))) return;
+    const copy = conflictCopyPath(target, this.deps.computerName, new Date(this.now()));
+    await this.deps.files.copy(paths.db, copy).catch(() => {
+      throw new DocumentError('save-failed');
+    });
+  }
+
+  /** Stamps the working copy as saved by this Mac now, then snapshots it to `snapshot` with `VACUUM INTO`. */
+  async takeSnapshot(snapshot: string): Promise<void> {
+    const { driver, files, computerName } = this.deps;
+    await stampMeta(driver, computerName, new Date(this.now()).toISOString());
+    await files.remove(snapshot);
+    await driver.vacuumInto(snapshot);
+  }
+
   private async totalChanges(): Promise<number> {
     const [row] = await this.deps.driver.select<{ n: number }>('SELECT total_changes() AS n');
     return row?.n ?? 0;
@@ -96,6 +144,15 @@ export class DocumentIo {
     const { instanceId, computerName } = this.deps;
     const fresh = isForeignFreshLock(lock, instanceId, this.now(), this.timings.lockStaleMs);
     return fresh && lock?.computer !== computerName ? lock : null;
+  }
+
+  /** The computer named in the target's lock, if any (for the read-only banner). */
+  async lockHolder(target: string): Promise<string | null> {
+    try {
+      return (await readLock(this.deps.files, target))?.computer ?? null;
+    } catch {
+      return null;
+    }
   }
 
   writeOurLock(target: string): Promise<void> {
