@@ -55,6 +55,21 @@ describe('NodeFileStore', () => {
     expect(await store.readText(path.join(local, 'w.txt'))).toBe('hi');
   });
 
+  it('writeText replaces the file whole through a temp file and leaves no temp', async () => {
+    const lock = path.join(share, 'doc.astute.lock');
+    fs.writeFileSync(lock, 'old lock');
+    // A reader mid-read sees the old file whole, never an emptied or half-written one.
+    const reader = fs.openSync(lock, 'r');
+    try {
+      await store.writeText(lock, 'new lock');
+      expect(fs.readFileSync(reader, 'utf8')).toBe('old lock');
+    } finally {
+      fs.closeSync(reader);
+    }
+    expect(fs.readFileSync(lock, 'utf8')).toBe('new lock');
+    expect(fs.readdirSync(share)).toEqual(['doc.astute.lock']);
+  });
+
   it('readText and remove handle missing files', async () => {
     expect(await store.readText(path.join(share, 'none'))).toBeNull();
     await store.remove(path.join(share, 'none'));

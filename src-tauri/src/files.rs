@@ -1,7 +1,10 @@
 use serde::Serialize;
 use std::fs::{self, File};
-use std::io::Write;
+use std::hash::{BuildHasher, Hasher, RandomState};
+use std::io::{self, Write};
+use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -13,6 +16,35 @@ pub struct FileStat {
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
+}
+
+/// Flushes `file` to disk. `sync_all` is `F_FULLFSYNC` on macOS, which SMB mounts don't support: there it
+/// falls back to a plain `fsync`, as SQLite and Go do.
+fn sync_file(file: &File) -> Result<(), String> {
+    sync_with(
+        || file.sync_all(),
+        || {
+            // SAFETY: the descriptor belongs to `file`, which outlives the call.
+            if unsafe { libc::fsync(file.as_raw_fd()) } == 0 {
+                Ok(())
+            } else {
+                Err(io::Error::last_os_error())
+            }
+        },
+    )
+    .map_err(err)
+}
+
+/// Runs `full`; only if the filesystem can't do a full sync, runs `plain` instead. Other errors are returned.
+fn sync_with(
+    full: impl FnOnce() -> io::Result<()>,
+    plain: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    const UNSUPPORTED: [i32; 4] = [libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOTTY, libc::EINVAL];
+    match full() {
+        Err(e) if e.raw_os_error().is_some_and(|code| UNSUPPORTED.contains(&code)) => plain(),
+        result => result,
+    }
 }
 
 fn to_ms(t: SystemTime) -> f64 {
@@ -31,15 +63,15 @@ pub fn stat(path: &str) -> Option<FileStat> {
 
 pub fn copy_file(src: &str, dst: &str) -> Result<(), String> {
     fs::copy(src, dst).map_err(err)?;
-    File::open(dst).map_err(err)?.sync_all().map_err(err)
+    sync_file(&File::open(dst).map_err(err)?)
 }
 
-fn temp_name(target: &Path, instance_id: &str) -> Result<PathBuf, String> {
+fn temp_name(target: &Path, suffix: &str) -> Result<PathBuf, String> {
     let name = target
         .file_name()
         .ok_or_else(|| "Target has no file name".to_string())?
         .to_string_lossy();
-    Ok(target.with_file_name(format!(".{name}.tmp-{instance_id}")))
+    Ok(target.with_file_name(format!(".{name}.tmp-{suffix}")))
 }
 
 pub fn publish(snapshot: &str, target: &str, instance_id: &str) -> Result<FileStat, String> {
@@ -47,7 +79,7 @@ pub fn publish(snapshot: &str, target: &str, instance_id: &str) -> Result<FileSt
     let temp = temp_name(target_path, instance_id)?;
     let result = fs::copy(snapshot, &temp)
         .map_err(err)
-        .and_then(|_| File::open(&temp).map_err(err)?.sync_all().map_err(err))
+        .and_then(|_| sync_file(&File::open(&temp).map_err(err)?))
         .and_then(|_| fs::rename(&temp, target_path).map_err(err));
     if let Err(e) = result {
         let _ = fs::remove_file(&temp);
@@ -60,10 +92,28 @@ pub fn read_text(path: &str) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
+/// Writes a temp file beside `path`, then renames it over `path`: a reader (the other Mac reading the lock)
+/// sees the old file or the new one, never a partial one, and a crash mid-write leaves the old one.
 pub fn write_text(path: &str, text: &str) -> Result<(), String> {
-    let mut file = File::create(path).map_err(err)?;
-    file.write_all(text.as_bytes()).map_err(err)?;
-    file.sync_all().map_err(err)
+    let temp = temp_name(Path::new(path), &unique_suffix())?;
+    let result = File::create(&temp)
+        .and_then(|mut file| file.write_all(text.as_bytes()).map(|_| file))
+        .map_err(err)
+        .and_then(|file| sync_file(&file))
+        .and_then(|_| fs::rename(&temp, path).map_err(err));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+/// A temp-name suffix no other write in flight has: this process's id and a counter, plus a random part for
+/// the other Mac, whose process ids are its own.
+fn unique_suffix() -> String {
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let n = WRITES.fetch_add(1, Ordering::Relaxed);
+    let random = RandomState::new().build_hasher().finish();
+    format!("{}-{n}-{random:016x}", std::process::id())
 }
 
 pub fn remove(path: &str) -> Result<(), String> {
@@ -142,6 +192,7 @@ pub fn fs_ensure_dir(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
     use std::time::Duration;
 
     #[test]
@@ -202,6 +253,79 @@ mod tests {
         assert!(fresh.exists());
         assert!(other.exists());
         assert!(target.exists());
+    }
+
+    fn os_error(code: i32) -> io::Result<()> {
+        Err(io::Error::from_raw_os_error(code))
+    }
+
+    #[test]
+    fn sync_uses_full_sync_when_it_works() {
+        let mut plain_calls = 0;
+        let result = sync_with(
+            || Ok(()),
+            || {
+                plain_calls += 1;
+                Ok(())
+            },
+        );
+        assert!(result.is_ok());
+        assert_eq!(plain_calls, 0);
+    }
+
+    #[test]
+    fn sync_falls_back_to_plain_fsync_where_full_sync_is_unsupported() {
+        // SMB mounts answer F_FULLFSYNC with ENOTSUP; the others are what other filesystems use for "can't".
+        for code in [libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOTTY, libc::EINVAL] {
+            let mut plain_calls = 0;
+            let result = sync_with(
+                || os_error(code),
+                || {
+                    plain_calls += 1;
+                    Ok(())
+                },
+            );
+            assert!(result.is_ok(), "errno {code}");
+            assert_eq!(plain_calls, 1, "errno {code}");
+        }
+        // The plain fsync's own failure is what's returned.
+        let result = sync_with(|| os_error(libc::ENOTSUP), || os_error(libc::EIO));
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::EIO));
+    }
+
+    #[test]
+    fn sync_returns_other_full_sync_errors_without_falling_back() {
+        let mut plain_calls = 0;
+        let result = sync_with(
+            || os_error(libc::EIO),
+            || {
+                plain_calls += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::EIO));
+        assert_eq!(plain_calls, 0);
+    }
+
+    #[test]
+    fn write_text_replaces_the_file_whole_and_leaves_no_temp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lock = tmp.path().join("money.astute.lock");
+        fs::write(&lock, "old lock").unwrap();
+        // The other Mac, mid-read: it sees the old file whole, never an emptied or half-written one.
+        let mut reader = File::open(&lock).unwrap();
+
+        write_text(lock.to_str().unwrap(), "new lock").unwrap();
+
+        assert_eq!(fs::read_to_string(&lock).unwrap(), "new lock");
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "old lock");
+        let names: Vec<_> = fs::read_dir(tmp.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["money.astute.lock"]);
     }
 
     #[test]

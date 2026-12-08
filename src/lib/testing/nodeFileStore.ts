@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FileStat, FileStore } from '../files/types';
 
+/** Numbers `writeText`'s temp files, so two stores (this Mac and the other) never share one. */
+let textWrites = 0;
+
 /** Node test double for the Rust fs/sys commands. Never import from app code. */
 export class NodeFileStore implements FileStore {
   onOpenSmb?: (url: string) => void;
@@ -79,9 +82,17 @@ export class NodeFileStore implements FileStore {
     }
   }
 
+  /** Like the Rust command: a temp file beside `p`, renamed over it, so a reader never sees a partial file. */
   async writeText(p: string, text: string): Promise<void> {
     this.guard(p);
-    fs.writeFileSync(p, text);
+    const tmp = path.join(path.dirname(p), `.${path.basename(p)}.tmp-${process.pid}-${++textWrites}`);
+    try {
+      fs.writeFileSync(tmp, text);
+      fs.renameSync(tmp, p);
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
   }
 
   async remove(p: string): Promise<void> {
