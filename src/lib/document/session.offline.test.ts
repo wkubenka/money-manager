@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_START, makeHarness, type Harness, type HarnessOptions } from '../testing/harness';
+import { NodeDbDriver } from '../testing/nodeDriver';
 import { NodeFileStore } from '../testing/nodeFileStore';
 import { DocumentError, ReadOnlyError } from './errors';
 import { lockPathFor, readLock, writeLock, type LockInfo } from './lock';
 import { SCHEMA_VERSION } from './schema';
 import { DEFAULT_TIMINGS } from './session';
-import { pathsFor, workingIdFor } from './workingCopy';
+import { loadRecord, pathsFor, workingIdFor } from './workingCopy';
 
 const { debounceMs, heartbeatMs, pollMs, reconnectWaitMs } = DEFAULT_TIMINGS;
 const T0 = HARNESS_START.getTime();
@@ -48,6 +49,8 @@ const ourLock = (heartbeatAt: number): LockInfo => ({
 });
 
 const workingCopy = async () => pathsFor(h.workingDir, await workingIdFor(h.target));
+/** The target's working-copy record as saved on this Mac. */
+const savedRecord = async () => loadRecord(h.files, (await workingCopy()).record);
 const conflictCopy = (computer: string, stem = 'My Money') =>
   path.join(h.shareRoot, `${stem} (conflict from ${computer} 2026-12-07 1432).astute`);
 
@@ -87,15 +90,8 @@ function watchOpenSmb(reach: boolean): { urls: string[]; opened: Promise<void> }
   return { urls, opened: promise };
 }
 
-/**
- * Opens the seeded target, then a second file the other Mac holds; a change lands while that open is at its
- * share I/O (after it flushed the current document), so it's still pending when the lock warning goes up.
- */
-async function changeAsLockWarningGoesUp(name: string): Promise<string> {
-  await openSeeded();
-  const second = path.join(h.shareRoot, 'Second.astute');
-  fs.copyFileSync(h.target, second);
-  await writeLock(h.files, second, { computer: 'Other Mac', instanceId: 'other-mac-instance', heartbeatAt: T0 });
+/** Holds the session's next `cleanupTemps` (an open's share I/O, after its flush) until `release()`. */
+function gateCleanupTemps(): { reached: Promise<void>; release: () => void } {
   let release!: () => void;
   let reach!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -106,11 +102,24 @@ async function changeAsLockWarningGoesUp(name: string): Promise<string> {
     await held;
     return NodeFileStore.prototype.cleanupTemps.call(h.files, target, olderThanMs);
   };
+  return { reached, release };
+}
+
+/**
+ * Opens the seeded target, then a second file the other Mac holds; a change lands while that open is at its
+ * share I/O (after it flushed the current document), so it's still pending when the lock warning goes up.
+ */
+async function changeAsLockWarningGoesUp(name: string): Promise<string> {
+  await openSeeded();
+  const second = path.join(h.shareRoot, 'Second.astute');
+  fs.copyFileSync(h.target, second);
+  await writeLock(h.files, second, { computer: 'Other Mac', instanceId: 'other-mac-instance', heartbeatAt: T0 });
+  const gate = gateCleanupTemps();
 
   const opening = h.session.openFile(second);
-  await reached;
+  await gate.reached;
   await addAccount(name);
-  release();
+  gate.release();
   await opening;
   expect(h.view()).toMatchObject({ kind: 'lockWarning', targetPath: second });
   expect(fileAccounts()).toEqual([]);
@@ -237,8 +246,8 @@ describe('DocumentSession when the server is unreachable', () => {
     expect(h.view()).toMatchObject({ kind: 'conflict', targetPath: h.target, otherComputer: 'Other Mac' });
     expect(fileAccounts()).toEqual(['Theirs']);
     expect(await accounts()).toEqual(['Mine']);
-    // The file isn't taken until the conflict is resolved.
-    expect(await lockOn()).toBeNull();
+    // Like a conflict found mid-session, the file is held while the user decides.
+    expect(await lockOn()).toMatchObject({ instanceId: 'this-mac-instance' });
 
     // The conflict found on open resolves like any other.
     await h.session.resolveConflict('mine');
@@ -483,6 +492,139 @@ describe('DocumentSession when the server is unreachable', () => {
     expect(fileAccounts()).toEqual(['From other']);
     expect(h.openView()).toMatchObject({ targetPath: h.target, mode: 'editable', hasPendingChanges: false });
     expect(await accounts()).toEqual(['From other']);
+  });
+
+  it('a change made while the open file is reopened is never copied over', async () => {
+    await openSeeded();
+    const gate = gateCleanupTemps();
+    const reopening = h.session.openFile(h.target);
+    await gate.reached;
+    h.files.publish = () => Promise.reject(new Error('connection reset'));
+
+    const adding = addAccount('Late');
+    gate.release();
+    await reopening;
+    await adding;
+
+    expect(await accounts()).toEqual(['Late']);
+    expect(await savedRecord()).toMatchObject({ pending: true });
+    await h.advance(debounceMs);
+    expect(h.openView()).toMatchObject({ readOnlyReason: 'unreachable', hasPendingChanges: true });
+    expect(await accounts()).toEqual(['Late']);
+  });
+
+  it('a write still running in the driver when the open file is reopened is never copied over', async () => {
+    await openSeeded();
+    // In the app a write is an IPC round trip: hold this one inside the driver.
+    let finishWrite!: () => void;
+    const writeHeld = new Promise<void>((resolve) => (finishWrite = resolve));
+    h.driver.execute = async (sql, params) => {
+      Reflect.deleteProperty(h.driver, 'execute');
+      await writeHeld;
+      return NodeDbDriver.prototype.execute.call(h.driver, sql, params);
+    };
+    // It finishes once the reopen has read its record and stat'ed the target, or after a few turns if the
+    // reopen waits for it first.
+    h.files.stat = (p) => {
+      if (p === h.target) finishWrite();
+      return NodeFileStore.prototype.stat.call(h.files, p);
+    };
+    h.files.publish = () => Promise.reject(new Error('connection reset'));
+
+    const adding = addAccount('Early');
+    const reopening = h.session.openFile(h.target);
+    for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+    finishWrite();
+    await reopening;
+    await adding;
+
+    expect(await accounts()).toEqual(['Early']);
+    expect(await savedRecord()).toMatchObject({ pending: true });
+  });
+
+  it('a change made while the open file is reopened lands in it and saves without a conflict', async () => {
+    await openSeeded();
+    const gate = gateCleanupTemps();
+    const reopening = h.session.openFile(h.target);
+    await gate.reached;
+
+    const adding = addAccount('Late');
+    gate.release();
+    await reopening;
+    await adding;
+
+    expect(await accounts()).toEqual(['Late']);
+    await h.advance(debounceMs);
+    expect(fileAccounts()).toEqual(['Late']);
+    await addAccount('After');
+    await h.advance(debounceMs);
+    expect(h.openView()).toMatchObject({ mode: 'editable', saveState: 'saved', hasPendingChanges: false });
+    expect(fileAccounts()).toEqual(['Late', 'After']);
+  });
+
+  it('resolving a conflict found on open checks the lock first and keeps everything', async () => {
+    await goOfflineWithChange('Mine');
+    await theirEdit('Theirs');
+    h.files.setReachable(true);
+    await h.session.reconnect();
+    expect(h.view()).toMatchObject({ kind: 'conflict' });
+    // The other Mac opens the file anyway while the conflict screen is up.
+    await h.otherMac.holdLock();
+
+    await h.session.resolveConflict('mine');
+
+    expect(h.view()).toMatchObject({ kind: 'lockWarning', targetPath: h.target, lock: { computer: 'Other Mac' } });
+    expect(fileAccounts()).toEqual(['Theirs']);
+    expect(await lockOn()).toMatchObject({ computer: 'Other Mac' });
+    expect(fs.existsSync(conflictCopy('Other Mac'))).toBe(false);
+
+    // Cancel goes back to the conflict, with nothing lost.
+    h.session.cancelLockWarning();
+    expect(h.view()).toMatchObject({ kind: 'conflict', otherComputer: 'Other Mac' });
+    expect(await accounts()).toEqual(['Mine']);
+    expect(await savedRecord()).toMatchObject({ pending: true });
+
+    // Open anyway takes the file; the conflict is still there to resolve.
+    await h.session.openFile(h.target, { ignoreLock: true });
+    expect(h.view()).toMatchObject({ kind: 'conflict', otherComputer: 'Other Mac' });
+    await h.session.resolveConflict('mine');
+    expect(fileAccounts()).toEqual(['Mine']);
+    expect(fileAccounts(conflictCopy('Other Mac'))).toEqual(['Theirs']);
+    expect(await lockOn()).toMatchObject({ instanceId: 'this-mac-instance' });
+  });
+
+  it('resolving a conflict after the other Mac opened the file anyway shows the lock warning', async () => {
+    await makeConflict();
+    await h.otherMac.holdLock();
+
+    await h.session.resolveConflict('theirs');
+
+    expect(h.view()).toMatchObject({ kind: 'lockWarning', lock: { computer: 'Other Mac' } });
+    expect(await lockOn()).toMatchObject({ computer: 'Other Mac' });
+    expect(fs.existsSync(conflictCopy('This Mac'))).toBe(false);
+
+    // Open read-only keeps this Mac's unsaved version as it is.
+    await h.session.openFile(h.target, { readOnly: true });
+    expect(h.openView()).toMatchObject({ readOnlyReason: 'openElsewhere', hasPendingChanges: true });
+    expect(await accounts()).toEqual(['Mine']);
+    expect(await lockOn()).toMatchObject({ computer: 'Other Mac' });
+  });
+
+  it('a second conflict copy in the same minute is numbered instead of replacing the first', async () => {
+    await makeConflict();
+    await h.session.resolveConflict('theirs');
+    await theirEdit('Theirs 2');
+    await addAccount('Mine 2');
+    await h.advance(debounceMs);
+    expect(h.view()).toMatchObject({ kind: 'conflict' });
+
+    await h.session.resolveConflict('theirs');
+
+    const second = path.join(h.shareRoot, 'My Money (conflict from This Mac 2026-12-07 1432) 2.astute');
+    expect(fileAccounts(conflictCopy('This Mac'))).toEqual(['Mine']);
+    expect(fs.existsSync(second)).toBe(true);
+    expect(fileAccounts(second)).toEqual(['Theirs', 'Mine 2']);
+    expect(await accounts()).toEqual(['Theirs', 'Theirs 2']);
   });
 
   it('saveAs writes the new file, switches to it and moves the lock', async () => {

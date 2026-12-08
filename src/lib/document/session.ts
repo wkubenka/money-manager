@@ -6,7 +6,7 @@ import { DocumentIo, type WorkingPaths } from './documentIo';
 import { DocumentError, ReadOnlyError } from './errors';
 import { isForeignFreshLock, readLock, type LockInfo } from './lock';
 import { readMeta } from './meta';
-import { conflictCopyPath, serverLabel } from './naming';
+import { serverLabel } from './naming';
 import { SCHEMA_VERSION } from './schema';
 import {
   DEFAULT_TIMINGS,
@@ -296,8 +296,16 @@ export class DocumentSession {
    * A target that can't be reached (after waiting for its recorded share) opens offline. A working copy with
    * pending changes is never replaced by the target: see `openPending`.
    */
-  private async openDocument(target: string, opts: OpenRequest): Promise<void> {
-    // Flush first, so reopening the current file copies in its latest save rather than the one before.
+  private openDocument(target: string, opts: OpenRequest): Promise<void> {
+    // Reopening the current file: db calls wait until it's done (then land in the reopened document). A change
+    // made mid-open would otherwise be copied over, or left behind a copy staged before its write-back.
+    return this.doc?.target === target ? this.holding(this.openTarget(target, opts)) : this.openTarget(target, opts);
+  }
+
+  private async openTarget(target: string, opts: OpenRequest): Promise<void> {
+    // Writes under way finish, then the flush, so reopening the current file copies in its latest save. From
+    // here nothing can make its working copy pending (writes wait above): the record read below is final.
+    await Promise.allSettled([...this.inFlightWrites]);
     await this.writeBack();
     const paths = await this.io.workingPaths(target);
     const record = this.doc?.target === target ? this.doc.record : await this.io.loadRecord(paths);
@@ -346,7 +354,8 @@ export class DocumentSession {
   /**
    * The working copy holds changes the target doesn't. Read-only shows them as they are. Editable writes them
    * back if the target is still the version they were made on, else shows the conflict (a record that never
-   * saw the target can't tell, so it asks too).
+   * saw the target can't tell, so it asks too). Like a conflict found mid-session, that one holds the file
+   * while the user decides.
    */
   private async openPending(doc: OpenDoc, stat: FileStat, access: Access): Promise<void> {
     if (access.mode !== 'editable') return this.openWorkingCopy(doc, () => this.activate(doc, access));
@@ -357,7 +366,7 @@ export class DocumentSession {
         await this.activate(doc);
         return this.writeBack();
       }
-      await this.rememberFile(doc.target);
+      await this.adopt(doc, true);
       this.doc = doc;
       await this.showConflict(doc);
     });
@@ -419,15 +428,7 @@ export class DocumentSession {
    * Mac has it, or the server can't be reached.
    */
   private async activate(doc: OpenDoc, access: Access = EDITABLE): Promise<void> {
-    const editable = access.mode === 'editable';
-    if (editable) {
-      await this.takeLock(doc.target);
-    } else {
-      this.lockHeld = false;
-      this.stopHeartbeat();
-    }
-    this.startTimers(editable);
-    await this.rememberFile(doc.target);
+    await this.adopt(doc, access.mode === 'editable');
     const meta = await readMeta(this.deps.driver);
     const shown = this.current;
     // Reopened over its own view (reconnecting, a resolved conflict): the data may differ, so pages reload.
@@ -446,6 +447,18 @@ export class DocumentSession {
       ...this.saveFields(doc),
       ...(offlinePending ? { saveState: 'offline' } : {}),
     });
+  }
+
+  /** Takes the lock (editable) or makes sure it isn't held (read-only), starts the timers and remembers the file. */
+  private async adopt(doc: OpenDoc, editable: boolean): Promise<void> {
+    if (editable) {
+      await this.takeLock(doc.target);
+    } else {
+      this.lockHeld = false;
+      this.stopHeartbeat();
+    }
+    this.startTimers(editable);
+    await this.rememberFile(doc.target);
   }
 
   private async rememberFile(target: string): Promise<void> {
@@ -541,6 +554,10 @@ export class DocumentSession {
     const shown = this.current;
     if (!doc || shown.kind !== 'conflict') return;
     try {
+      // The other Mac may have opened the file anyway meanwhile: nothing is written over its file or its lock.
+      // The warning covers the conflict (Cancel goes back to it); Open anyway brings the conflict back, held here.
+      const lock = await this.io.foreignLock(doc.target);
+      if (lock) return this.showLockWarning(doc.target, lock);
       if (choice === 'theirs') await this.useTheirs(doc);
       else await this.keepMine(doc, shown.otherComputer ?? 'another Mac');
     } catch (e) {
@@ -556,8 +573,9 @@ export class DocumentSession {
   /** Use theirs: mine is kept as a conflict copy named for this Mac, then the target is loaded. */
   private async useTheirs(doc: OpenDoc): Promise<void> {
     const { driver, files, computerName } = this.deps;
+    const copy = await this.io.conflictCopyFor(doc.target, computerName);
     await driver.close();
-    await files.copy(doc.paths.db, conflictCopyPath(doc.target, computerName, new Date(this.now())));
+    await files.copy(doc.paths.db, copy);
     const baseline = await this.io.copyTargetIn(doc.target, doc.paths.theirs);
     const info = await this.io.validate(doc.paths.theirs);
     await files.copy(doc.paths.theirs, doc.paths.db);
@@ -570,7 +588,7 @@ export class DocumentSession {
 
   /** Keep mine: theirs is kept as a conflict copy named for the other Mac, then mine is written over the target. */
   private async keepMine(doc: OpenDoc, otherComputer: string): Promise<void> {
-    const copy = conflictCopyPath(doc.target, otherComputer, new Date(this.now()));
+    const copy = await this.io.conflictCopyFor(doc.target, otherComputer);
     // The baseline is the version that was copied: if the other Mac saves again meanwhile, the write-back sees it.
     const baseline = await this.io.copyTargetIn(doc.target, copy);
     doc.record = { ...doc.record, baseline, pending: true };

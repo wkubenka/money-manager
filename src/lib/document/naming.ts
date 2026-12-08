@@ -26,3 +26,20 @@ export function conflictCopyPath(target: string, computer: string, at: Date): st
   const name = `${stem} (conflict from ${who} ${date} ${time}).astute`;
   return dir ? `${dir}/${name}` : name;
 }
+
+/**
+ * `conflictCopyPath`, numbered Finder-style before the extension (` 2`, ` 3`, …) while that name is taken,
+ * so a second conflict copy in the same minute never replaces the first.
+ */
+export async function unusedConflictCopyPath(
+  target: string,
+  computer: string,
+  at: Date,
+  exists: (path: string) => Promise<boolean>,
+): Promise<string> {
+  const first = conflictCopyPath(target, computer, at);
+  const stem = first.replace(/\.astute$/, '');
+  let candidate = first;
+  for (let n = 2; await exists(candidate); n++) candidate = `${stem} ${n}.astute`;
+  return candidate;
+}

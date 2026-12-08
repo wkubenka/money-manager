@@ -4,7 +4,7 @@ import { DocumentError } from './errors';
 import { applyInvariants } from './invariants';
 import { isForeignFreshLock, readLock, removeLock, writeLock, type LockInfo } from './lock';
 import { stampMeta } from './meta';
-import { conflictCopyPath, fileLabel } from './naming';
+import { fileLabel, unusedConflictCopyPath } from './naming';
 import { APPLICATION_ID, SCHEMA_VERSION, migrate } from './schema';
 import type { SessionDeps, Timings } from './sessionTypes';
 import { isChanged, loadRecord, pathsFor, workingIdFor, type WorkingCopyRecord } from './workingCopy';
@@ -108,6 +108,11 @@ export class DocumentIo {
     return (await this.totalChanges()) > before;
   }
 
+  /** Where a conflict copy of the target goes: named for `computer` and now, numbered if that name is taken. */
+  conflictCopyFor(target: string, computer: string): Promise<string> {
+    return unusedConflictCopyPath(target, computer, new Date(this.now()), (path) => this.exists(path));
+  }
+
   /**
    * A new file is about to replace the target and its working copy. If that working copy holds changes that
    * never reached the share, they're kept next to the target as a conflict copy first; if that fails, nothing
@@ -116,7 +121,7 @@ export class DocumentIo {
   async keepUnsavedChanges(target: string, paths: WorkingPaths): Promise<void> {
     const record = await this.loadRecord(paths);
     if (!record?.pending || !(await this.exists(paths.db))) return;
-    const copy = conflictCopyPath(target, this.deps.computerName, new Date(this.now()));
+    const copy = await this.conflictCopyFor(target, this.deps.computerName);
     await this.deps.files.copy(paths.db, copy).catch(() => {
       throw new DocumentError('save-failed');
     });
