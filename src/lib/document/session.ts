@@ -1,5 +1,7 @@
 import { readonly, writable, type Readable, type Writable } from 'svelte/store';
 import { addRecent } from '../app/recentFiles';
+import { importBackup } from '../backup/importBackup';
+import type { Backup } from '../backup/schema';
 import type { Db, DocumentInfo, SqlValue } from '../db/types';
 import type { FileStat } from '../files/types';
 import { DocumentIo, type WorkingPaths } from './documentIo';
@@ -109,6 +111,11 @@ export class DocumentSession {
 
   createFile(target: string): Promise<void> {
     return this.enqueue(() => this.createDocument(target));
+  }
+
+  /** Like `createFile`, but the new document is filled from a validated backup of the old app. */
+  importBackupTo(target: string, backup: Backup): Promise<void> {
+    return this.enqueue(() => this.createDocument(target, (db) => importBackup(db, backup)));
   }
 
   /**
@@ -381,12 +388,14 @@ export class DocumentSession {
     });
   }
 
-  private async createDocument(target: string): Promise<void> {
+  /** `fill` runs on the freshly migrated working copy before it is first published. */
+  private async createDocument(target: string, fill?: (db: Db) => Promise<void>): Promise<void> {
     const paths = await this.io.workingPaths(target);
     await this.replaceDocument(target, async () => {
       await this.io.keepUnsavedChanges(target, paths);
       await this.deps.files.remove(paths.db);
       await this.io.prepareWorkingCopy(paths.db);
+      await fill?.(this.deps.driver);
       const doc = await this.newDoc(target, paths, null, true);
       if ((await this.publishChanges(doc)) !== 'saved') throw new DocumentError('save-failed');
       await this.activate(doc);
