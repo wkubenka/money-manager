@@ -1,64 +1,26 @@
 import { readonly, writable, type Readable, type Writable } from 'svelte/store';
 import { addRecent } from '../app/recentFiles';
-import type { Db, DbDriver, DocumentInfo, DocumentMeta, SqlValue } from '../db/types';
-import type { FileStat, FileStore } from '../files/types';
-import type { SettingsStore } from '../settings/types';
+import type { Db, DocumentInfo, SqlValue } from '../db/types';
+import type { FileStat } from '../files/types';
 import { DocumentError, ReadOnlyError } from './errors';
 import { applyInvariants } from './invariants';
-import { readLock, removeLock, writeLock, type LockInfo } from './lock';
+import { readLock, removeLock, writeLock } from './lock';
 import { readMeta, stampMeta } from './meta';
 import { fileLabel, serverLabel } from './naming';
 import { APPLICATION_ID, SCHEMA_VERSION, migrate } from './schema';
+import {
+  DEFAULT_TIMINGS,
+  type OpenOptions,
+  type OpenView,
+  type SessionDeps,
+  type SessionView,
+  type Timings,
+} from './sessionTypes';
 import { isChanged, pathsFor, saveRecord, workingIdFor, type Baseline, type WorkingCopyRecord } from './workingCopy';
 
-export const DEFAULT_TIMINGS = {
-  debounceMs: 1500,
-  heartbeatMs: 45_000,
-  lockStaleMs: 180_000,
-  idleMs: 900_000,
-  pollMs: 15_000,
-  reconnectWaitMs: 8_000,
-};
-export type Timings = typeof DEFAULT_TIMINGS;
+export { DEFAULT_TIMINGS } from './sessionTypes';
+export type { OpenOptions, OpenView, SaveState, SessionDeps, SessionView, Timings } from './sessionTypes';
 
-export type SaveState = 'saved' | 'pending' | 'saving' | 'offline';
-
-export type SessionView =
-  | { kind: 'starting' }
-  | { kind: 'none'; error: string | null }
-  | { kind: 'unreachable'; targetPath: string; server: string | null }
-  | { kind: 'lockWarning'; targetPath: string; lock: LockInfo }
-  | { kind: 'conflict'; targetPath: string; otherComputer: string | null; otherSavedAt: string | null }
-  | {
-      kind: 'open';
-      targetPath: string;
-      mode: 'editable' | 'readOnly';
-      readOnlyReason: 'unreachable' | 'openElsewhere' | null;
-      saveState: SaveState;
-      meta: DocumentMeta;
-      hasPendingChanges: boolean;
-      server: string | null;
-      notice: string | null;
-      version: number;
-    };
-
-export interface SessionDeps {
-  driver: DbDriver;
-  files: FileStore;
-  settings: SettingsStore;
-  workingDir: string;
-  instanceId: string;
-  computerName: string;
-  now?: () => number;
-  timings?: Partial<Timings>;
-}
-
-export interface OpenOptions {
-  ignoreLock?: boolean;
-  readOnly?: boolean;
-}
-
-type OpenView = Extract<SessionView, { kind: 'open' }>;
 type WorkingPaths = ReturnType<typeof pathsFor>;
 
 /** The document whose working copy the driver has open. */

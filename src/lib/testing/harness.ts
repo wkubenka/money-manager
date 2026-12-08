@@ -9,7 +9,7 @@ import { applyInvariants } from '../document/invariants';
 import { writeLock } from '../document/lock';
 import { stampMeta } from '../document/meta';
 import { migrate } from '../document/schema';
-import { DocumentSession, type SessionView, type Timings } from '../document/session';
+import { DocumentSession, type OpenView, type SessionView, type Timings } from '../document/session';
 import { MemorySettings } from './memorySettings';
 import { NodeDbDriver } from './nodeDriver';
 import { NodeFileStore } from './nodeFileStore';
@@ -24,8 +24,6 @@ export interface HarnessOptions {
   smbSource?: string | null;
   timings?: Partial<Timings>;
 }
-
-export type OpenView = Extract<SessionView, { kind: 'open' }>;
 
 export type Harness = ReturnType<typeof makeHarness>;
 
