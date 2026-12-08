@@ -99,42 +99,42 @@ pub fn cleanup_temps(target: &str, older_than_ms: u64) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_stat(path: String) -> Option<FileStat> {
     stat(&path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_copy(src: String, dst: String) -> Result<(), String> {
     copy_file(&src, &dst)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_publish(snapshot: String, target: String, instance_id: String) -> Result<FileStat, String> {
     publish(&snapshot, &target, &instance_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_read_text(path: String) -> Option<String> {
     read_text(&path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_write_text(path: String, text: String) -> Result<(), String> {
     write_text(&path, &text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_remove(path: String) -> Result<(), String> {
     remove(&path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_cleanup_temps(target: String, older_than_ms: u64) -> Result<(), String> {
     cleanup_temps(&target, older_than_ms)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fs_ensure_dir(path: String) -> Result<(), String> {
     fs::create_dir_all(path).map_err(err)
 }

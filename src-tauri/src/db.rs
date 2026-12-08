@@ -172,20 +172,20 @@ fn with_conn<T>(
     f(conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_open(state: tauri::State<DbState>, path: String, read_only: bool) -> Result<(), String> {
     let conn = open(&path, read_only)?;
     *state.0.lock().map_err(err)? = Some(conn);
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_close(state: tauri::State<DbState>) -> Result<(), String> {
     *state.0.lock().map_err(err)? = None;
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_select(
     state: tauri::State<DbState>,
     sql: String,
@@ -194,7 +194,7 @@ pub fn db_select(
     with_conn(&state, |c| select(c, &sql, &params))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_execute(
     state: tauri::State<DbState>,
     sql: String,
@@ -203,7 +203,7 @@ pub fn db_execute(
     with_conn(&state, |c| execute(c, &sql, &params))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_transaction(
     state: tauri::State<DbState>,
     statements: Vec<Statement>,
@@ -211,12 +211,12 @@ pub fn db_transaction(
     with_conn(&state, |c| transaction(c, &statements))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_vacuum_into(state: tauri::State<DbState>, path: String) -> Result<(), String> {
     with_conn(&state, |c| vacuum_into(c, &path))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn db_inspect(path: String) -> Result<DocumentInfo, String> {
     inspect(&path)
 }

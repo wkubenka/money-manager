@@ -65,12 +65,12 @@ fn open_smb(url: &str) -> Result<(), String> {
     run_open(Command::new("open").arg(url))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sys_computer_name() -> String {
     computer_name()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sys_working_dir(app: tauri::AppHandle) -> Result<String, String> {
     let dir = app
         .path()
@@ -81,7 +81,7 @@ pub fn sys_working_dir(app: tauri::AppHandle) -> Result<String, String> {
     Ok(dir.to_string_lossy().into_owned())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sys_volume_smb_source(path: String) -> Option<String> {
     smb_source_for_path(&path)
 }
