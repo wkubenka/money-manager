@@ -131,6 +131,31 @@ export function makeHarness(opts: HarnessOptions = {}) {
     }
   }
 
+  /**
+   * Leaves the local file `db` as if the app died mid-transaction (one that deletes every account): part of the
+   * transaction already written into it, and a hot rollback journal beside it holding what that replaced.
+   * Done on a scratch copy whose transaction is still open, with a page cache small enough that SQLite has
+   * to spill into the file, then copied back over `db` with its journal.
+   */
+  function crashMidTransaction(db: string): void {
+    const copy = scratchFile();
+    fs.copyFileSync(db, copy);
+    const conn = new Database(copy);
+    try {
+      conn.pragma('cache_size = 10');
+      conn.exec('BEGIN');
+      conn.exec('DELETE FROM net_worth_accounts');
+      conn.exec(`CREATE TABLE filler (x);
+        INSERT INTO filler WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+        SELECT randomblob(1000) FROM n`);
+      fs.copyFileSync(`${copy}-journal`, `${db}-journal`);
+      fs.copyFileSync(copy, db);
+    } finally {
+      conn.close();
+      fs.rmSync(copy, { force: true });
+    }
+  }
+
   /** Holds the session's next publish until `release()`; `reached` resolves when the publish starts. */
   function gatePublish(): { reached: Promise<void>; release: () => void } {
     let release!: () => void;
@@ -180,6 +205,7 @@ export function makeHarness(opts: HarnessOptions = {}) {
     fileRows,
     targetRows,
     inspectTarget,
+    crashMidTransaction,
     gatePublish,
     view,
     openView,

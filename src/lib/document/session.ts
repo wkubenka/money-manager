@@ -119,7 +119,8 @@ export class DocumentSession {
   }
 
   /**
-   * Rejects with `DocumentError` for a file that isn't Astute or is too new; the open document is then untouched.
+   * Rejects with `DocumentError` for a file that isn't Astute or is too new; the open document is then untouched
+   * (unless it's this Mac's working copy of the file that fails: that's checked after the open document closes).
    * If the other Mac holds the file, it shows the lock warning instead, again leaving the open document alone.
    * A file that can't be reached opens its working copy read-only, or shows the unreachable screen.
    */
@@ -328,7 +329,7 @@ export class DocumentSession {
     const baseline = await this.io.copyTargetIn(target, paths.theirs);
     const info = await this.io.validate(paths.theirs);
     await this.replaceDocument(target, async () => {
-      await this.deps.files.copy(paths.theirs, paths.db);
+      await this.io.copyOverWorkingCopy(paths.theirs, paths.db);
       const invariantsChanged = await this.io.prepareWorkingCopy(paths.db);
       await this.activate(await this.newDoc(target, paths, baseline, false), access);
       const editable = access.mode === 'editable';
@@ -379,10 +380,13 @@ export class DocumentSession {
     });
   }
 
-  /** Opens a working copy as it is, in place of the current document, then shows it with `show`. */
+  /**
+   * Opens a working copy as it is, in place of the current document, then shows it with `show`. It's checked
+   * once the current document is closed: a crash may have left a journal that needs the driver to roll back.
+   */
   private async openWorkingCopy(doc: OpenDoc, show: () => Promise<void>): Promise<void> {
-    await this.io.validate(doc.paths.db);
     await this.replaceDocument(doc.target, async () => {
+      await this.io.validateWorkingCopy(doc.paths.db);
       await this.io.prepareWorkingCopy(doc.paths.db);
       await show();
     });
@@ -586,7 +590,7 @@ export class DocumentSession {
     await files.copy(doc.paths.db, copy);
     const baseline = await this.io.copyTargetIn(doc.target, doc.paths.theirs);
     const info = await this.io.validate(doc.paths.theirs);
-    await files.copy(doc.paths.theirs, doc.paths.db);
+    await this.io.copyOverWorkingCopy(doc.paths.theirs, doc.paths.db);
     const invariantsChanged = await this.io.prepareWorkingCopy(doc.paths.db);
     doc.record = { ...doc.record, baseline, pending: false };
     await this.persistRecord(doc);
@@ -626,7 +630,7 @@ export class DocumentSession {
     }
     // Closing the current document removes its lock.
     await this.replaceDocument(target, async () => {
-      await files.copy(doc.paths.db, paths.db);
+      await this.io.copyOverWorkingCopy(doc.paths.db, paths.db);
       await this.io.prepareWorkingCopy(paths.db);
       await this.activate(await this.newDoc(target, paths, published, false));
     });
@@ -708,7 +712,7 @@ export class DocumentSession {
    * document offline; one that can't be opened (or a local failure) closes it with the error.
    */
   private async reload(doc: OpenDoc): Promise<void> {
-    const { driver, files, computerName } = this.deps;
+    const { driver, computerName } = this.deps;
     let baseline: FileStat;
     try {
       baseline = await this.io.copyTargetIn(doc.target, doc.paths.theirs);
@@ -718,7 +722,7 @@ export class DocumentSession {
     try {
       const info = await this.io.validate(doc.paths.theirs);
       await driver.close();
-      await files.copy(doc.paths.theirs, doc.paths.db);
+      await this.io.copyOverWorkingCopy(doc.paths.theirs, doc.paths.db);
       const invariantsChanged = await this.io.prepareWorkingCopy(doc.paths.db);
       doc.record = { ...doc.record, baseline, pending: false };
       await this.persistRecord(doc);

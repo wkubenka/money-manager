@@ -15,6 +15,8 @@ export type WorkingPaths = ReturnType<typeof pathsFor>;
 const COPY_TRIES = 3;
 /** How often the target is checked for while waiting for a share to mount. */
 const MOUNT_CHECK_MS = 500;
+/** SQLite's files beside a database. Only a rollback journal can appear here (no WAL), but none belong. */
+const SQLITE_SIDE_FILES = ['-journal', '-wal', '-shm'];
 
 /**
  * The file and SQLite steps `DocumentSession` is built from. Holds no session state: everything comes from
@@ -96,6 +98,34 @@ export class DocumentIo {
     if (info.applicationId !== APPLICATION_ID) throw new DocumentError('not-astute');
     if (info.userVersion > SCHEMA_VERSION) throw new DocumentError('too-new');
     return info;
+  }
+
+  /**
+   * `validate` for a working copy left from before. If the app died mid-transaction, a hot journal is beside
+   * it that only a read-write connection can roll back (`inspect` is read-only and fails on it), so the driver
+   * opens it read-write and reads once first. The driver must have nothing else open; it's left closed.
+   */
+  async validateWorkingCopy(db: string): Promise<DocumentInfo> {
+    const { driver } = this.deps;
+    try {
+      await driver.open(db, { readOnly: false });
+      await driver.select('SELECT COUNT(*) FROM sqlite_master');
+    } catch {
+      throw new DocumentError('not-astute');
+    } finally {
+      await driver.close();
+    }
+    return this.validate(db);
+  }
+
+  /**
+   * Copies `src` over the working copy `db`, which the driver must not have open. A rollback journal a crash
+   * left beside the working copy belongs to its old contents, and SQLite would play it back into the new file,
+   * corrupting it: it's removed first.
+   */
+  async copyOverWorkingCopy(src: string, db: string): Promise<void> {
+    for (const suffix of SQLITE_SIDE_FILES) await this.deps.files.remove(`${db}${suffix}`);
+    await this.deps.files.copy(src, db);
   }
 
   /**
