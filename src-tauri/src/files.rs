@@ -47,9 +47,11 @@ fn sync_with(
     }
 }
 
+/// Whole milliseconds: SMB may report an mtime more precisely right after a write than later, and a change
+/// in those digits alone must not look like the other Mac saving.
 fn to_ms(t: SystemTime) -> f64 {
     t.duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs_f64() * 1000.0)
+        .map(|d| d.as_millis() as f64)
         .unwrap_or(0.0)
 }
 
@@ -219,6 +221,13 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names.len(), 1, "unexpected files: {names:?}");
+    }
+
+    #[test]
+    fn mtimes_are_whole_milliseconds() {
+        // The share reports 100 ns steps; the stat right after a publish may carry finer digits.
+        let t = UNIX_EPOCH + Duration::from_nanos(1_796_000_000_123_456_789);
+        assert_eq!(to_ms(t), 1_796_000_000_123.0);
     }
 
     #[test]
