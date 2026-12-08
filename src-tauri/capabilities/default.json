@@ -5,6 +5,11 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "core:window:allow-destroy",
+    "core:menu:default",
+    "dialog:default",
+    "store:default",
+    "window-state:default",
+    "process:allow-exit"
   ]
 }
