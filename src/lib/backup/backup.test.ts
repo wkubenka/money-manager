@@ -138,6 +138,19 @@ describe('importBackup', () => {
     ]);
   });
 
+  it('keeps null profile fields null instead of filling in defaults', async () => {
+    const d = data();
+    d.profile.retirement_age = null;
+    d.profile.expected_return = null;
+    d.profile.withdrawal_rate = null;
+
+    await importBackup(driver, valid(d));
+
+    expect(await driver.select('SELECT retirement_age, expected_return, withdrawal_rate FROM profile')).toEqual([
+      { retirement_age: null, expected_return: null, withdrawal_rate: null },
+    ]);
+  });
+
   it('adds the default emergency fund when the backup has none', async () => {
     const d = data();
     d.net_worth_accounts = [];

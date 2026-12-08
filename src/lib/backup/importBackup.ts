@@ -11,10 +11,17 @@ export async function importBackup(db: Db, backup: Backup): Promise<void> {
   const p = backup.profile;
   const w = backup.windfall_plan;
   const s: Statement[] = [
+    // Null stays null, as in the old app: a field the user never filled in isn't given a default here.
     stmt(
       `UPDATE profile SET date_of_birth = ?, retirement_age = ?, expected_return = ?, withdrawal_rate = ?,
          emergency_fund_months = ?`,
-      [p.date_of_birth ?? null, p.retirement_age ?? 65, p.expected_return ?? 7, p.withdrawal_rate ?? 4, p.emergency_fund_months]
+      [
+        p.date_of_birth ?? null,
+        p.retirement_age ?? null,
+        p.expected_return ?? null,
+        p.withdrawal_rate ?? null,
+        p.emergency_fund_months,
+      ]
     ),
     stmt(
       'UPDATE windfall_plan SET savings_percent = ?, investments_percent = ?, guilt_free_percent = ?, debt_percent = ?',
