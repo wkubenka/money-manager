@@ -388,14 +388,13 @@ export class DocumentSession {
     });
   }
 
-  /** `fill` runs on the freshly migrated working copy before it is first published. */
+  /** `fill` runs on the freshly migrated working copy in place of the invariants step, before the first publish. */
   private async createDocument(target: string, fill?: (db: Db) => Promise<void>): Promise<void> {
     const paths = await this.io.workingPaths(target);
     await this.replaceDocument(target, async () => {
       await this.io.keepUnsavedChanges(target, paths);
       await this.deps.files.remove(paths.db);
-      await this.io.prepareWorkingCopy(paths.db);
-      await fill?.(this.deps.driver);
+      await this.io.prepareWorkingCopy(paths.db, fill);
       const doc = await this.newDoc(target, paths, null, true);
       if ((await this.publishChanges(doc)) !== 'saved') throw new DocumentError('save-failed');
       await this.activate(doc);

@@ -6,13 +6,11 @@ const stmt = (sql: string, params: SqlValue[] = []): Statement => ({ sql, params
 
 /**
  * Fills a migrated, empty document from a validated backup in one transaction, then applies the invariants.
- * The Emergency Fund that a new document starts with is replaced by the backup's own accounts.
  */
 export async function importBackup(db: Db, backup: Backup): Promise<void> {
   const p = backup.profile;
   const w = backup.windfall_plan;
   const s: Statement[] = [
-    stmt('DELETE FROM net_worth_accounts'),
     stmt(
       `UPDATE profile SET date_of_birth = ?, retirement_age = ?, expected_return = ?, withdrawal_rate = ?,
          emergency_fund_months = ?`,

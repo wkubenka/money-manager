@@ -1,4 +1,4 @@
-import type { DocumentInfo } from '../db/types';
+import type { Db, DocumentInfo } from '../db/types';
 import type { FileStat } from '../files/types';
 import { DocumentError } from './errors';
 import { applyInvariants } from './invariants';
@@ -98,13 +98,16 @@ export class DocumentIo {
     return info;
   }
 
-  /** Opens the working copy, migrates it and applies invariants; returns whether the invariants changed rows. */
-  async prepareWorkingCopy(dbPath: string): Promise<boolean> {
+  /**
+   * Opens the working copy, migrates it and applies invariants; returns whether the invariants changed rows.
+   * `fill` runs in place of the invariants step (a new document filled from a backup applies them itself).
+   */
+  async prepareWorkingCopy(dbPath: string, fill?: (db: Db) => Promise<void>): Promise<boolean> {
     const { driver } = this.deps;
     await driver.open(dbPath, { readOnly: false });
     await migrate(driver);
     const before = await this.totalChanges();
-    await applyInvariants(driver);
+    await (fill ?? applyInvariants)(driver);
     return (await this.totalChanges()) > before;
   }
 

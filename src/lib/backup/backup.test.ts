@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { applyInvariants } from '../document/invariants';
 import { migrate } from '../document/schema';
 import { makeHarness } from '../testing/harness';
 import { NodeDbDriver } from '../testing/nodeDriver';
@@ -86,9 +85,8 @@ describe('importBackup', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astute-backup-'));
     driver = new NodeDbDriver();
     await driver.open(path.join(dir, 'doc.astute'), { readOnly: false });
-    // Same state a new document is in when the session fills it.
+    // Same state a new document is in when the session fills it: migrated, invariants not yet applied.
     await migrate(driver);
-    await applyInvariants(driver);
   });
 
   afterEach(async () => {
@@ -179,6 +177,9 @@ describe('DocumentSession.importBackupTo', () => {
         saveState: 'saved',
         hasPendingChanges: false,
       });
+      expect(h.targetRows('SELECT name, balance, is_emergency_fund FROM net_worth_accounts')).toEqual([
+        { name: 'Emergency Fund', balance: 1000000, is_emergency_fund: 1 },
+      ]);
       expect(await h.session.db.select('SELECT retirement_age FROM profile')).toEqual([{ retirement_age: 60 }]);
     } finally {
       await h.dispose();
