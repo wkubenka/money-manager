@@ -3,7 +3,7 @@ mod files;
 mod system;
 
 use std::sync::Mutex;
-use tauri::Manager;
+use tauri::{Emitter, Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -42,6 +42,14 @@ pub fn run() {
             system::sys_open_smb,
             system::sys_reveal,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Cmd+Q and Dock quit arrive with no exit code: hold them so the frontend can write back first.
+            // The frontend's own `exit(0)` carries a code and passes through.
+            if let RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+                let _ = app.emit("app://quit-requested", ());
+            }
+        });
 }

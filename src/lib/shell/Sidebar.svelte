@@ -19,7 +19,8 @@
 			.select("SELECT EXISTS(SELECT 1 FROM net_worth_accounts WHERE category = 'debt') AS has_debt")
 			.then((rows) => {
 				if (live) hasDebt = Number(rows[0]?.has_debt) === 1;
-			});
+			})
+			.catch((e) => console.error('Astute Money: could not check for debt accounts.', e));
 		return () => {
 			live = false;
 		};

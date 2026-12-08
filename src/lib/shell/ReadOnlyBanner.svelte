@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { DocumentSession } from '../document/session';
 	import type { OpenView } from '../document/sessionTypes';
+	import { attempt } from '../app/fileActions';
 	import Button from '../ui/Button.svelte';
 
 	let { view, session }: { view: OpenView; session: DocumentSession } = $props();
@@ -25,11 +26,11 @@
 				<p>Includes changes from this Mac that haven't been saved to the server yet.</p>
 			{/if}
 		</div>
-		<Button onclick={() => session.reconnect()}>Reconnect</Button>
+		<Button onclick={() => attempt(() => session.reconnect())}>Reconnect</Button>
 	</div>
 {:else if view.readOnlyReason === 'openElsewhere'}
 	<div class="flex items-center justify-between gap-4 border-b border-vault-card-bd bg-vault-card px-6 py-3 text-[13px] text-vault-warm">
 		<p>Opened read-only because it's open on {view.lockedBy ?? 'another Mac'}.</p>
-		<Button onclick={() => session.openFile(view.targetPath)}>Open for editing</Button>
+		<Button onclick={() => attempt(() => session.openFile(view.targetPath))}>Open for editing</Button>
 	</div>
 {/if}

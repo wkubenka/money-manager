@@ -101,7 +101,10 @@ describe('NodeDbDriver', () => {
     db.pragma('application_id = 1234');
     db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
     const ins = db.prepare('INSERT INTO t (v) VALUES (?)');
-    for (let i = 0; i < 2000; i++) ins.run('x'.repeat(100));
+    // One transaction: 2000 autocommitted inserts each fsync and time out when the suite runs in parallel.
+    db.transaction(() => {
+      for (let i = 0; i < 2000; i++) ins.run('x'.repeat(100));
+    })();
     db.close();
     const trunc = path.join(dir, 'trunc.db');
     fs.writeFileSync(trunc, fs.readFileSync(p).subarray(0, 100));
