@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { exit } from '@tauri-apps/plugin-process';
@@ -39,4 +40,6 @@ export async function installLifecycle(session: DocumentSession): Promise<void> 
   await listen('app://quit-requested', () => {
     void quitApp(session);
   });
+  // Only now may Rust hold quits for us; until then (or if setup fails) it lets the app exit itself.
+  await invoke('quit_ready');
 }
