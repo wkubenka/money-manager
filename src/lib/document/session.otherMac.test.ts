@@ -194,6 +194,79 @@ describe('DocumentSession and the other Mac', () => {
     expect(await lockOnShare()).toEqual(theirLock(T0 + 10_000));
   });
 
+  /** Opens the seeded target; this Mac then sleeps past `lockStaleMs` and the other Mac opens the file. */
+  async function otherMacTakesFileWhileAsleep(): Promise<LockInfo | null> {
+    await openSeeded();
+    await h.advance(heartbeatMs - 1000);
+    // Timers resume where they were on wake: the next heartbeat is still 1 s away.
+    vi.setSystemTime(Date.now() + lockStaleMs);
+    await h.otherMac.holdLock();
+    return lockOnShare();
+  }
+
+  it('heartbeat that finds the other Mac took the file writes back, then goes read-only', async () => {
+    const theirs = await otherMacTakesFileWhileAsleep();
+    // Awake again, a change just before the heartbeat.
+    await addAccount('Mine');
+
+    await h.advance(1000);
+
+    expect(targetAccounts()).toEqual(['Mine']);
+    expect(h.openView()).toMatchObject({
+      mode: 'readOnly',
+      readOnlyReason: 'openElsewhere',
+      lockedBy: 'Other Mac',
+      saveState: 'saved',
+      hasPendingChanges: false,
+    });
+    await expect(addAccount('Later')).rejects.toBeInstanceOf(ReadOnlyError);
+    expect(await lockOnShare()).toEqual(theirs);
+
+    // Nothing takes the file back from the other Mac: not the heartbeat, not closing.
+    await h.advance(heartbeatMs);
+    expect(await lockOnShare()).toEqual(theirs);
+    await h.session.close();
+    expect(await lockOnShare()).toEqual(theirs);
+  });
+
+  it('heartbeat that finds the other Mac took the file stays offline if the write-back cannot reach it', async () => {
+    const theirs = await otherMacTakesFileWhileAsleep();
+    await addAccount('Mine');
+    // The file was moved away on the other Mac; its lock is still there.
+    fs.rmSync(h.target);
+
+    await h.advance(1000);
+
+    expect(h.openView()).toMatchObject({
+      mode: 'readOnly',
+      readOnlyReason: 'unreachable',
+      saveState: 'offline',
+      hasPendingChanges: true,
+    });
+    expect(await accounts()).toEqual(['Mine']);
+    expect(await lockOnShare()).toEqual(theirs);
+  });
+
+  it('heartbeat that finds the other Mac took the file behind a lock warning leaves it read-only for Cancel', async () => {
+    const theirs = await otherMacTakesFileWhileAsleep();
+    const second = path.join(h.shareRoot, 'Second.astute');
+    fs.copyFileSync(h.target, second);
+    await writeLock(h.files, second, theirLock(Date.now()));
+    await h.session.openFile(second);
+    expect(h.view()).toMatchObject({ kind: 'lockWarning', targetPath: second });
+
+    await h.advance(1000);
+    h.session.cancelLockWarning();
+
+    expect(h.openView()).toMatchObject({
+      targetPath: h.target,
+      mode: 'readOnly',
+      readOnlyReason: 'openElsewhere',
+      lockedBy: 'Other Mac',
+    });
+    expect(await lockOnShare()).toEqual(theirs);
+  });
+
   it('an external change with nothing pending reloads and shows a notice', async () => {
     await openSeeded();
     const { version } = h.openView();

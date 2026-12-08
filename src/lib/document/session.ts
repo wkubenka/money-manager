@@ -817,19 +817,36 @@ export class DocumentSession {
   }
 
   /**
-   * Keeps our lock fresh while we hold it (also behind a lock warning or conflict screen), but never takes it
-   * back from another instance whose lock is fresh. A failure (server gone) just lets the lock age.
+   * Keeps our lock fresh while we hold it (also behind a lock warning or conflict screen). Another instance
+   * with a fresh lock took the file while ours was stale (this Mac slept, say): the file is let go to it, never
+   * taken back. A failure (server gone) just lets the lock age.
    */
   private async heartbeat(): Promise<void> {
     const doc = this.doc;
     if (!doc || !this.lockHeld) return;
+    let theirs: LockInfo | null;
     try {
       const lock = await readLock(this.deps.files, doc.target);
-      if (isForeignFreshLock(lock, this.deps.instanceId, this.now(), this.timings.lockStaleMs)) return;
-      await this.io.writeOurLock(doc.target);
+      theirs = isForeignFreshLock(lock, this.deps.instanceId, this.now(), this.timings.lockStaleMs) ? lock : null;
+      if (!theirs) return await this.io.writeOurLock(doc.target);
     } catch {
-      // The server may be gone.
+      return; // The server may be gone.
     }
+    await this.holding(this.yieldFile(doc, theirs));
+  }
+
+  /**
+   * Lets the file go to the instance that took it. What's pending is written back first: a save of theirs
+   * meanwhile shows the conflict, a lost server goes offline, and either stays. Otherwise the document stays
+   * open read-only (writes wait for this, then are refused); `Open for editing` asks for the file back.
+   */
+  private async yieldFile(doc: OpenDoc, theirs: LockInfo): Promise<void> {
+    this.stopHeartbeat();
+    this.lockHeld = false;
+    await Promise.allSettled([...this.inFlightWrites]);
+    await this.writeBack();
+    // Still editable, or editable behind a lock warning for another file (Cancel then shows it read-only).
+    if (doc === this.doc && this.canWriteBack(doc)) this.updateView(doc, elsewhere(theirs.computer));
   }
 
   /**
