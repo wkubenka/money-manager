@@ -2,12 +2,12 @@ import { readonly, writable, type Readable, type Writable } from 'svelte/store';
 import { addRecent } from '../app/recentFiles';
 import type { Db, DocumentInfo, SqlValue } from '../db/types';
 import type { FileStat } from '../files/types';
+import { DocumentIo, type WorkingPaths } from './documentIo';
 import { DocumentError, ReadOnlyError } from './errors';
-import { applyInvariants } from './invariants';
-import { isForeignFreshLock, readLock, removeLock, writeLock, type LockInfo } from './lock';
+import { isForeignFreshLock, readLock, type LockInfo } from './lock';
 import { readMeta, stampMeta } from './meta';
-import { fileLabel, serverLabel } from './naming';
-import { APPLICATION_ID, SCHEMA_VERSION, migrate } from './schema';
+import { serverLabel } from './naming';
+import { SCHEMA_VERSION } from './schema';
 import {
   DEFAULT_TIMINGS,
   type OpenOptions,
@@ -16,12 +16,10 @@ import {
   type SessionView,
   type Timings,
 } from './sessionTypes';
-import { isChanged, pathsFor, saveRecord, workingIdFor, type Baseline, type WorkingCopyRecord } from './workingCopy';
+import { isChanged, saveRecord, type Baseline, type WorkingCopyRecord } from './workingCopy';
 
 export { DEFAULT_TIMINGS } from './sessionTypes';
 export type { OpenOptions, OpenView, SaveState, SessionDeps, SessionView, Timings } from './sessionTypes';
-
-type WorkingPaths = ReturnType<typeof pathsFor>;
 
 /** The document whose working copy the driver has open. */
 interface OpenDoc {
@@ -32,8 +30,6 @@ interface OpenDoc {
 
 /** Leftover share temps older than this come from dropped connections, not a publish in progress. */
 const STALE_TEMP_MS = 5 * 60_000;
-/** Copying the target in is retried while its stat changes underneath. */
-const COPY_TRIES = 3;
 
 const noop = () => {};
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -53,6 +49,7 @@ export class DocumentSession {
   private readonly deps: SessionDeps;
   private readonly timings: Timings;
   private readonly now: () => number;
+  private readonly io: DocumentIo;
   private readonly viewStore: Writable<SessionView>;
   private current: SessionView = { kind: 'starting' };
   private doc: OpenDoc | null = null;
@@ -79,6 +76,7 @@ export class DocumentSession {
     this.deps = deps;
     this.timings = { ...DEFAULT_TIMINGS, ...deps.timings };
     this.now = deps.now ?? (() => Date.now());
+    this.io = new DocumentIo(deps, this.timings, this.now);
     this.viewStore = writable<SessionView>(this.current);
     this.view = readonly(this.viewStore);
     this.db = this.guardedDb();
@@ -261,29 +259,29 @@ export class DocumentSession {
   private async openDocument(target: string, opts: OpenOptions): Promise<void> {
     // Flush first, so reopening the current file copies in its latest save rather than the one before.
     await this.writeBack();
-    const paths = await this.workingPaths(target);
+    const paths = await this.io.workingPaths(target);
     await this.deps.files.cleanupTemps(target, STALE_TEMP_MS);
     if (!opts.readOnly && !opts.ignoreLock) {
-      const lock = await this.foreignLock(target);
+      const lock = await this.io.foreignLock(target);
       if (lock) return this.showLockWarning(target, lock);
     }
     // A pending working copy will be opened as-is rather than replaced by the target (read-only opens too).
-    const baseline = await this.copyTargetIn(target, paths.theirs);
-    const info = await this.validate(paths.theirs);
+    const baseline = await this.io.copyTargetIn(target, paths.theirs);
+    const info = await this.io.validate(paths.theirs);
     const editable = !opts.readOnly;
     await this.replaceDocument(target, async () => {
       await this.deps.files.copy(paths.theirs, paths.db);
-      const invariantsChanged = await this.prepareWorkingCopy(paths.db);
+      const invariantsChanged = await this.io.prepareWorkingCopy(paths.db);
       await this.activate(await this.newDoc(target, paths, baseline, false), editable);
       if (editable && (info.userVersion < SCHEMA_VERSION || invariantsChanged)) await this.markDirty();
     });
   }
 
   private async createDocument(target: string): Promise<void> {
-    const paths = await this.workingPaths(target);
+    const paths = await this.io.workingPaths(target);
     await this.replaceDocument(target, async () => {
       await this.deps.files.remove(paths.db);
-      await this.prepareWorkingCopy(paths.db);
+      await this.io.prepareWorkingCopy(paths.db);
       const doc = await this.newDoc(target, paths, null, true);
       if ((await this.publishChanges(doc)) !== 'saved') throw new DocumentError('save-failed');
       await this.activate(doc);
@@ -305,61 +303,11 @@ export class DocumentSession {
   private async abandon(target: string, e: unknown): Promise<void> {
     this.stopTimers();
     this.doc = null;
-    if (this.lockHeld) await this.releaseLock(target);
+    if (this.lockHeld) await this.io.releaseLock(target);
     this.lockHeld = false;
     this.idleReleased = false;
     await this.deps.driver.close().catch(noop);
     this.setView({ kind: 'none', error: errorMessage(e) });
-  }
-
-  private async workingPaths(target: string): Promise<WorkingPaths> {
-    await this.deps.files.ensureDir(this.deps.workingDir);
-    return pathsFor(this.deps.workingDir, await workingIdFor(target));
-  }
-
-  /**
-   * Copies the target to a local file, retrying while its stat changes underneath. Returns the stat from
-   * before the last copy: if the target still changed mid-copy, that baseline makes the next check see the
-   * change, so the other Mac's save is never silently overwritten.
-   */
-  private async copyTargetIn(target: string, dest: string): Promise<FileStat> {
-    let before: FileStat | null = null;
-    for (let attempt = 1; attempt <= COPY_TRIES; attempt++) {
-      before = await this.statTarget(target);
-      await this.deps.files.copy(target, dest);
-      const after = await this.statTarget(target);
-      if (before && after && !isChanged(after, before)) break;
-    }
-    if (!before) throw new Error(`Couldn't read ${fileLabel(target)}.`);
-    return before;
-  }
-
-  /** Inspects a local copy: anything unreadable or foreign is not-astute; a newer schema is too-new. */
-  private async validate(localCopy: string): Promise<DocumentInfo> {
-    let info: DocumentInfo;
-    try {
-      info = await this.deps.driver.inspect(localCopy);
-    } catch {
-      throw new DocumentError('not-astute');
-    }
-    if (info.applicationId !== APPLICATION_ID) throw new DocumentError('not-astute');
-    if (info.userVersion > SCHEMA_VERSION) throw new DocumentError('too-new');
-    return info;
-  }
-
-  /** Opens the working copy, migrates it and applies invariants; returns whether the invariants changed rows. */
-  private async prepareWorkingCopy(dbPath: string): Promise<boolean> {
-    const { driver } = this.deps;
-    await driver.open(dbPath, { readOnly: false });
-    await migrate(driver);
-    const before = await this.totalChanges();
-    await applyInvariants(driver);
-    return (await this.totalChanges()) > before;
-  }
-
-  private async totalChanges(): Promise<number> {
-    const [row] = await this.deps.driver.select<{ n: number }>('SELECT total_changes() AS n');
-    return row?.n ?? 0;
   }
 
   private async newDoc(target: string, paths: WorkingPaths, baseline: Baseline | null, pending: boolean) {
@@ -416,7 +364,7 @@ export class DocumentSession {
   private async publishChanges(doc: OpenDoc): Promise<'saved' | 'unreachable' | 'changed'> {
     const { driver, files } = this.deps;
     if (doc.record.baseline !== null) {
-      const stat = await this.statTarget(doc.target);
+      const stat = await this.io.statTarget(doc.target);
       if (stat === null) return 'unreachable';
       if (isChanged(stat, doc.record.baseline)) return 'changed';
     }
@@ -481,7 +429,7 @@ export class DocumentSession {
       } catch (e) {
         console.error('Astute Money: the final write-back failed; changes stay in the working copy.', e);
       }
-      await this.releaseLock(doc.target);
+      await this.io.releaseLock(doc.target);
       await this.deps.driver.close();
       return doc.record.pending;
     } finally {
@@ -492,28 +440,7 @@ export class DocumentSession {
     }
   }
 
-  /** Removes the lock if it is still ours. Errors are ignored: a lock left behind goes stale. */
-  private async releaseLock(target: string): Promise<void> {
-    try {
-      const lock = await readLock(this.deps.files, target);
-      if (lock?.instanceId === this.deps.instanceId) await removeLock(this.deps.files, target);
-    } catch {
-      // The server may be gone.
-    }
-  }
-
   // The other Mac: lock, watching the target, idle release.
-
-  /**
-   * The other Mac's fresh lock on the target, or null. A fresh lock from this computer is left over from before
-   * a relaunch (one instance per Mac), so it doesn't count.
-   */
-  private async foreignLock(target: string): Promise<LockInfo | null> {
-    const lock = await readLock(this.deps.files, target);
-    const { instanceId, computerName } = this.deps;
-    const fresh = isForeignFreshLock(lock, instanceId, this.now(), this.timings.lockStaleMs);
-    return fresh && lock?.computer !== computerName ? lock : null;
-  }
 
   private showLockWarning(targetPath: string, lock: LockInfo): void {
     // A warning for yet another file (from the File menu) still covers the same document.
@@ -522,7 +449,7 @@ export class DocumentSession {
   }
 
   private async takeLock(target: string): Promise<void> {
-    await this.writeOurLock(target);
+    await this.io.writeOurLock(target);
     this.lockHeld = true;
   }
 
@@ -537,7 +464,7 @@ export class DocumentSession {
   private async checkTarget(): Promise<void> {
     const doc = this.doc;
     if (!doc || !this.isWatching()) return;
-    const stat = await this.statTarget(doc.target);
+    const stat = await this.io.statTarget(doc.target);
     if (stat === null) return this.goOffline(doc);
     if (isChanged(stat, doc.record.baseline)) await this.followTarget(doc);
   }
@@ -561,15 +488,15 @@ export class DocumentSession {
     const { driver, files, computerName } = this.deps;
     let baseline: FileStat;
     try {
-      baseline = await this.copyTargetIn(doc.target, doc.paths.theirs);
+      baseline = await this.io.copyTargetIn(doc.target, doc.paths.theirs);
     } catch {
       return this.goOffline(doc);
     }
     try {
-      const info = await this.validate(doc.paths.theirs);
+      const info = await this.io.validate(doc.paths.theirs);
       await driver.close();
       await files.copy(doc.paths.theirs, doc.paths.db);
-      const invariantsChanged = await this.prepareWorkingCopy(doc.paths.db);
+      const invariantsChanged = await this.io.prepareWorkingCopy(doc.paths.db);
       doc.record = { ...doc.record, baseline, pending: false };
       await this.persistRecord(doc);
       const meta = await readMeta(driver);
@@ -601,7 +528,7 @@ export class DocumentSession {
     this.lockHeld = false;
     this.idleReleased = true;
     this.stopHeartbeat();
-    await this.releaseLock(doc.target);
+    await this.io.releaseLock(doc.target);
   }
 
   /**
@@ -612,9 +539,9 @@ export class DocumentSession {
     const doc = this.doc;
     if (!doc || !this.isEditable()) return;
     try {
-      const stat = await this.statTarget(doc.target);
+      const stat = await this.io.statTarget(doc.target);
       if (stat === null) return this.goOffline(doc);
-      const lock = await this.foreignLock(doc.target);
+      const lock = await this.io.foreignLock(doc.target);
       if (lock) {
         await this.closeDocument();
         return this.showLockWarning(doc.target, lock);
@@ -664,7 +591,7 @@ export class DocumentSession {
     try {
       const lock = await readLock(this.deps.files, doc.target);
       if (isForeignFreshLock(lock, this.deps.instanceId, this.now(), this.timings.lockStaleMs)) return;
-      await this.writeOurLock(doc.target);
+      await this.io.writeOurLock(doc.target);
     } catch {
       // The server may be gone.
     }
@@ -677,20 +604,6 @@ export class DocumentSession {
   }
 
   // Small helpers.
-
-  private writeOurLock(target: string): Promise<void> {
-    const { computerName: computer, instanceId } = this.deps;
-    return writeLock(this.deps.files, target, { computer, instanceId, heartbeatAt: this.now() });
-  }
-
-  /** `null` when the target is missing or the server can't be reached. */
-  private async statTarget(target: string): Promise<FileStat | null> {
-    try {
-      return await this.deps.files.stat(target);
-    } catch {
-      return null;
-    }
-  }
 
   /** Writes are chained, and each one saves the record as it is when it runs, so the file ends up current. */
   private persistRecord(doc: OpenDoc): Promise<void> {
