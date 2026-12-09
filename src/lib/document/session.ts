@@ -352,7 +352,13 @@ export class DocumentSession {
     const record = same ? same.record : await this.io.loadRecord(paths);
     let stat = await this.io.statTarget(target);
     if (!stat && record?.smbSource) stat = await this.io.waitForTarget(target, record.smbSource);
-    if (!stat) return this.openUnreachable(target, paths, record, same);
+    if (!stat) {
+      // The folder is there but the file isn't: gone, not unreachable. Thrown before anything closes. A
+      // pending working copy still opens read-only (its unsaved changes are all that's left of the file).
+      const folder = target.slice(0, target.lastIndexOf('/'));
+      if (!record?.pending && (await this.io.exists(folder))) throw new DocumentError('not-found');
+      return this.openUnreachable(target, paths, record, same);
+    }
     await this.deps.files.cleanupTemps(target, STALE_TEMP_MS);
     const access = await this.accessFor(target, opts);
     if (!access) return;

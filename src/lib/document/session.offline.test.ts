@@ -161,6 +161,32 @@ describe('DocumentSession when the server is unreachable', () => {
     expect(h.view()).toEqual({ kind: 'unreachable', targetPath: gone, server: null });
   });
 
+  it('a missing file in a folder that is still there is reported as not found, and the open file stays open', async () => {
+    await openSeeded();
+    await expect(h.session.openFile(path.join(h.shareRoot, 'Gone.astute'))).rejects.toMatchObject({ code: 'not-found' });
+    expect(h.openView().targetPath).toBe(h.target);
+  });
+
+  it('starting with a last file that was deleted shows the welcome screen with the reason', async () => {
+    await h.settings.set('lastFile', path.join(h.shareRoot, 'Gone.astute'));
+    await h.session.start();
+    expect(h.view()).toEqual({ kind: 'none', error: "Couldn't find this file. It may have been moved, renamed or deleted." });
+  });
+
+  it('a deleted file with unsaved changes on this Mac still opens them read-only', async () => {
+    await openSeeded();
+    await addAccount('Cash');
+    h.files.setReachable(false);
+    await h.advance(debounceMs);
+    await h.session.close();
+    h.files.setReachable(true);
+    fs.rmSync(h.target);
+
+    await h.session.openFile(h.target);
+
+    expect(h.openView()).toMatchObject({ mode: 'readOnly', readOnlyReason: 'unreachable', hasPendingChanges: true });
+  });
+
   it('losing the server during a write-back keeps changes and goes read-only', async () => {
     await openSeeded();
     await addAccount('Cash');

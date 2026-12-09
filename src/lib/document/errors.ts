@@ -1,9 +1,10 @@
-export type DocumentErrorCode = 'not-astute' | 'too-new' | 'save-failed';
+export type DocumentErrorCode = 'not-astute' | 'too-new' | 'save-failed' | 'not-found';
 
 const MESSAGES: Record<DocumentErrorCode, string> = {
   'not-astute': "This isn't an Astute Money file.",
   'too-new': 'This file was saved by a newer version of Astute Money. Please update.',
   'save-failed': "Couldn't save to the server. Your changes are kept on this Mac.",
+  'not-found': "Couldn't find this file. It may have been moved, renamed or deleted.",
 };
 
 export class DocumentError extends Error {
