@@ -326,6 +326,7 @@ describe('DocumentSession when the server is unreachable', () => {
       mode: 'readOnly',
       readOnlyReason: 'openElsewhere',
       lockedBy: 'Other Mac',
+      saveState: 'held',
       hasPendingChanges: true,
     });
     expect(await accounts()).toEqual(['Mine']);

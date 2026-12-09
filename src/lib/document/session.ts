@@ -506,7 +506,6 @@ export class DocumentSession {
     if ((shown.kind === 'open' || shown.kind === 'conflict') && shown.targetPath === doc.target) this.version++;
     this.doc = doc;
     this.lastActivity = this.now();
-    const offlinePending = access.readOnlyReason === 'unreachable' && doc.record.pending;
     this.setView({
       kind: 'open',
       targetPath: doc.target,
@@ -516,7 +515,7 @@ export class DocumentSession {
       notice: null,
       version: this.version,
       ...this.saveFields(doc),
-      ...(offlinePending ? { saveState: 'offline' } : {}),
+      ...(doc.record.pending && access.readOnlyReason ? { saveState: access.readOnlyReason === 'unreachable' ? 'offline' : 'held' } : {}),
     });
   }
 
@@ -904,9 +903,15 @@ export class DocumentSession {
     this.stopHeartbeat();
     this.lockHeld = false;
     await Promise.allSettled([...this.inFlightWrites]);
-    await this.writeBack();
-    // Still editable, or editable behind a lock warning for another file (Cancel then shows it read-only).
-    if (doc === this.doc && this.canWriteBack(doc)) this.updateView(doc, elsewhere(theirs.computer));
+    try {
+      await this.writeBack();
+    } finally {
+      // Still editable (even if the write-back threw), or editable behind a lock warning for another file
+      // (Cancel then shows it read-only). Offline and conflict aren't, so those views stay.
+      if (doc === this.doc && this.canWriteBack(doc)) {
+        this.updateView(doc, { ...elsewhere(theirs.computer), ...(doc.record.pending ? { saveState: 'held' as const } : {}) });
+      }
+    }
   }
 
   /**

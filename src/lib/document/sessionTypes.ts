@@ -13,7 +13,7 @@ export const DEFAULT_TIMINGS = {
 };
 export type Timings = typeof DEFAULT_TIMINGS;
 
-export type SaveState = 'saved' | 'pending' | 'saving' | 'offline';
+export type SaveState = 'saved' | 'pending' | 'saving' | 'offline' | 'held';
 
 export type SessionView =
   | { kind: 'starting' }
