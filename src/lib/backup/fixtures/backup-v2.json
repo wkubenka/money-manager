@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "app": "Astute Money",
+    "format": 2,
+    "migration": "2026_05_09_151103_add_emergency_fund_months_to_profiles_table",
+    "exported_at": "2026-12-07T14:32:00+00:00"
+  },
+  "profile": {
+    "date_of_birth": "1990-01-15",
+    "retirement_age": 60,
+    "expected_return": "8.0",
+    "withdrawal_rate": "3.5",
+    "emergency_fund_months": 9
+  },
+  "spending_plans": [
+    {
+      "name": "Imported Plan",
+      "monthly_income": 500000,
+      "gross_monthly_income": 800000,
+      "pre_tax_investments": 100000,
+      "is_current": true,
+      "fixed_costs_misc_percent": 10,
+      "items": [
+        { "category": "fixed_costs", "name": "Mortgage", "amount": 200000, "sort_order": 0 }
+      ]
+    },
+    {
+      "name": "Old Plan",
+      "monthly_income": 450000,
+      "gross_monthly_income": 700000,
+      "pre_tax_investments": 50000,
+      "is_current": false,
+      "fixed_costs_misc_percent": 15,
+      "items": []
+    }
+  ],
+  "net_worth_accounts": [
+    {
+      "category": "savings",
+      "name": "Emergency Fund",
+      "balance": 1000000,
+      "sort_order": 0,
+      "is_emergency_fund": true
+    }
+  ],
+  "rich_life_vision_categories": [{ "name": "Generosity", "sort_order": 0 }],
+  "rich_life_visions": [{ "text": "Be generous", "sort_order": 0, "category_name": "Generosity" }],
+  "expense_accounts": [
+    {
+      "name": "Chase",
+      "expenses": [
+        {
+          "merchant": "Costco",
+          "amount": 15000,
+          "category": "guilt_free",
+          "date": "2026-02-15",
+          "is_imported": false,
+          "reference_number": null
+        }
+      ]
+    }
+  ],
+  "windfall_plan": {
+    "savings_percent": 20,
+    "investments_percent": 50,
+    "guilt_free_percent": 20,
+    "debt_percent": 10
+  },
+  "debt_scenarios": [
+    {
+      "name": "Baseline",
+      "strategy": "avalanche",
+      "extra_payment_cents": 0,
+      "lump_sum_cents": 0,
+      "lump_sum_month": 1,
+      "sort_order": 0
+    },
+    {
+      "name": "Aggressive",
+      "strategy": "snowball",
+      "extra_payment_cents": 50000,
+      "lump_sum_cents": 200000,
+      "lump_sum_month": 3,
+      "sort_order": 1
+    }
+  ]
+}
