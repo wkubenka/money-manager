@@ -61,7 +61,7 @@
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			bind:this={inputRef}
-			bind:value
+			bind:value={() => value, (v: unknown) => (value = v == null ? '' : String(v))}
 			id={inputId}
 			{type}
 			{inputmode}
