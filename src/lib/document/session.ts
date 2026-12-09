@@ -25,6 +25,8 @@ export type { OpenOptions, OpenView, SaveState, SessionDeps, SessionView, Timing
 
 /** The document whose working copy the driver has open. */
 interface OpenDoc {
+  /** Which document this is: kept by a reopen, reload or Save As; new for another file or a new file. */
+  id: number;
   target: string;
   paths: WorkingPaths;
   record: WorkingCopyRecord;
@@ -59,7 +61,7 @@ export class DocumentSession {
   readonly view: Readable<SessionView>;
   /**
    * The open document for features: calls wait out a reload, idle resume or another file opening. One made for
-   * the document on screen is refused with `DocumentChangedError` if a different file opened (or it closed)
+   * the document on screen is refused with `DocumentChangedError` if another document opened (or it closed)
    * meanwhile. Writes need it open and editable.
    */
   readonly db: Db;
@@ -71,6 +73,10 @@ export class DocumentSession {
   private readonly viewStore: Writable<SessionView>;
   private current: SessionView = { kind: 'starting' };
   private doc: OpenDoc | null = null;
+  /** The last `OpenDoc.id` handed out. */
+  private docIds = 0;
+  /** The id of the document the open view shows; null while no document is showing. */
+  private shownDocId: number | null = null;
   private closing = false;
   private version = 0;
   private changeSeq = 0;
@@ -247,7 +253,7 @@ export class DocumentSession {
     const { driver } = this.deps;
     return {
       select: async <T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]> => {
-        const shown = this.shownTarget();
+        const shown = this.shownDocId;
         if (this.barrier) await this.passBarrier();
         this.refuseIfChanged(shown);
         return driver.select<T>(sql, params);
@@ -258,7 +264,7 @@ export class DocumentSession {
   }
 
   private async guardedWrite<T>(write: () => Promise<T>): Promise<T> {
-    const shown = this.shownTarget();
+    const shown = this.shownDocId;
     // A write is activity too: after an idle release it retakes the file first.
     if (this.idleReleased) this.noteActivity();
     // Counted as in flight only after the wait, so a close queued ahead of a resume can't deadlock on it.
@@ -277,18 +283,14 @@ export class DocumentSession {
     }
   }
 
-  /** The document a db call is made for: the one on screen, or null with no document showing. */
-  private shownTarget(): string | null {
-    return this.current.kind === 'open' ? this.current.targetPath : null;
-  }
-
   /**
-   * A call made for the document on screen never runs against another one: if a different file opened, or the
-   * document closed, while it waited, it's refused (pages for the new file mount fresh). A same-file reopen keeps
-   * the target, so its calls go through. Calls made with nothing open on screen are left as they were.
+   * A call made for the document on screen (`shown`, its id) never runs against another one: if another file
+   * opened, a new file was created (even over the same path), or the document closed while it waited, it's
+   * refused (pages for the new file mount fresh). A reopen, reload or Save As keeps the document, so its calls go
+   * through. Calls made with no document showing are left as they were.
    */
-  private refuseIfChanged(shown: string | null): void {
-    if (shown !== null && this.doc?.target !== shown) throw new DocumentChangedError();
+  private refuseIfChanged(shown: number | null): void {
+    if (shown !== null && this.doc?.id !== shown) throw new DocumentChangedError();
   }
 
   private acceptsWrites(): boolean {
@@ -345,22 +347,24 @@ export class DocumentSession {
     await Promise.allSettled([...this.inFlightWrites]);
     await this.writeBack();
     const paths = await this.io.workingPaths(target);
-    const record = this.doc?.target === target ? this.doc.record : await this.io.loadRecord(paths);
+    // Reopening the open file: it's the same document, so its record and id carry over.
+    const same = this.doc?.target === target ? this.doc : null;
+    const record = same ? same.record : await this.io.loadRecord(paths);
     let stat = await this.io.statTarget(target);
     if (!stat && record?.smbSource) stat = await this.io.waitForTarget(target, record.smbSource);
-    if (!stat) return this.openUnreachable(target, paths, record);
+    if (!stat) return this.openUnreachable(target, paths, record, same);
     await this.deps.files.cleanupTemps(target, STALE_TEMP_MS);
     const access = await this.accessFor(target, opts);
     if (!access) return;
     if (record?.pending && (await this.io.exists(paths.db))) {
-      return this.openPending({ target, paths, record }, stat, access);
+      return this.openPending({ id: this.idFor(same), target, paths, record }, stat, access);
     }
     const baseline = await this.io.copyTargetIn(target, paths.theirs);
     const info = await this.io.validate(paths.theirs);
     await this.replaceDocument(target, async () => {
       await this.io.copyOverWorkingCopy(paths.theirs, paths.db);
       const invariantsChanged = await this.io.prepareWorkingCopy(paths.db);
-      await this.activate(await this.newDoc(target, paths, baseline, false), access);
+      await this.activate(await this.newDoc(this.idFor(same), target, paths, baseline, false), access);
       const editable = access.mode === 'editable';
       if (editable && (info.userVersion < SCHEMA_VERSION || invariantsChanged)) await this.markDirty();
     });
@@ -377,11 +381,19 @@ export class DocumentSession {
     return null;
   }
 
-  /** The target can't be reached: its working copy read-only if this Mac has one, else the unreachable screen. */
-  private async openUnreachable(target: string, paths: WorkingPaths, record: WorkingCopyRecord | null) {
+  /**
+   * The target can't be reached: its working copy read-only if this Mac has one, else the unreachable screen.
+   * `same` is the open document when it's this file.
+   */
+  private async openUnreachable(
+    target: string,
+    paths: WorkingPaths,
+    record: WorkingCopyRecord | null,
+    same: OpenDoc | null,
+  ): Promise<void> {
     if (await this.io.exists(paths.db)) {
       const kept = record ?? { targetPath: target, baseline: null, pending: false, smbSource: null };
-      const doc: OpenDoc = { target, paths, record: kept };
+      const doc: OpenDoc = { id: this.idFor(same), target, paths, record: kept };
       return this.openWorkingCopy(doc, () => this.activate(doc, OFFLINE));
     }
     await this.holding(this.closeDocument());
@@ -428,7 +440,8 @@ export class DocumentSession {
       await this.io.keepUnsavedChanges(target, paths);
       await this.deps.files.remove(paths.db);
       await this.io.prepareWorkingCopy(paths.db, fill);
-      const doc = await this.newDoc(target, paths, null, true);
+      // A new document, even over the open file's own path.
+      const doc = await this.newDoc(this.idFor(null), target, paths, null, true);
       if ((await this.publishChanges(doc)) !== 'saved') throw new DocumentError('save-failed');
       await this.activate(doc);
     });
@@ -464,9 +477,18 @@ export class DocumentSession {
     this.setView({ kind: 'none', error: errorMessage(e) });
   }
 
-  private async newDoc(target: string, paths: WorkingPaths, baseline: Baseline | null, pending: boolean) {
+  /**
+   * The id for a document about to open: the open document's when it's the same one (`same`: reopened, or
+   * carried on by Save As), else a new one. Taken only once the open is going ahead, so an open that stops at the
+   * lock warning or the unreachable screen hands out none.
+   */
+  private idFor(same: OpenDoc | null): number {
+    return same?.id ?? ++this.docIds;
+  }
+
+  private async newDoc(id: number, target: string, paths: WorkingPaths, baseline: Baseline | null, pending: boolean) {
     const smbSource = await this.deps.files.volumeSmbSource(target).catch(() => null);
-    const doc: OpenDoc = { target, paths, record: { targetPath: target, baseline, pending, smbSource } };
+    const doc: OpenDoc = { id, target, paths, record: { targetPath: target, baseline, pending, smbSource } };
     await this.persistRecord(doc);
     return doc;
   }
@@ -665,11 +687,12 @@ export class DocumentSession {
     } catch {
       throw new DocumentError('save-failed');
     }
-    // Closing the current document removes its lock.
+    // Closing the current document removes its lock. The same document goes on under the new path: calls held
+    // meanwhile land in it.
     await this.replaceDocument(target, async () => {
       await this.io.copyOverWorkingCopy(doc.paths.db, paths.db);
       await this.io.prepareWorkingCopy(paths.db);
-      await this.activate(await this.newDoc(target, paths, published, false));
+      await this.activate(await this.newDoc(this.idFor(doc), target, paths, published, false));
     });
   }
 
@@ -934,6 +957,8 @@ export class DocumentSession {
 
   private setView(view: SessionView): void {
     this.current = view;
+    // An open view always shows `this.doc` (`activate` sets it first): db calls made now are for it.
+    this.shownDocId = view.kind === 'open' ? (this.doc?.id ?? null) : null;
     this.viewStore.set(view);
   }
 
