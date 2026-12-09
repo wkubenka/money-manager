@@ -1,4 +1,4 @@
-import type { Db } from '../db/types';
+import type { Db, Statement } from '../db/types';
 
 /** An emergency fund account always exists. */
 async function ensureEmergencyFund(db: Db): Promise<void> {
@@ -10,15 +10,13 @@ async function ensureEmergencyFund(db: Db): Promise<void> {
 }
 
 /** When any plan exists, exactly one is current (the lowest id if none is). */
-async function ensureCurrentPlan(db: Db): Promise<void> {
-  await db.execute(
-    `UPDATE spending_plans SET is_current = 1
+export const ENSURE_CURRENT_PLAN: Statement = {
+  sql: `UPDATE spending_plans SET is_current = 1
      WHERE id = (SELECT MIN(id) FROM spending_plans)
        AND NOT EXISTS (SELECT 1 FROM spending_plans WHERE is_current = 1)`
-  );
-}
+};
 
 export async function applyInvariants(db: Db): Promise<void> {
   await ensureEmergencyFund(db);
-  await ensureCurrentPlan(db);
+  await db.execute(ENSURE_CURRENT_PLAN.sql);
 }
