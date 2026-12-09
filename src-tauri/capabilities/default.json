@@ -10,7 +10,6 @@
     "core:menu:default",
     "dialog:default",
     "store:default",
-    "window-state:default",
-    "process:allow-exit"
+    "window-state:default"
   ]
 }

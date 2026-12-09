@@ -1,7 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { exit } from '@tauri-apps/plugin-process';
 import type { DocumentSession } from '../document/session';
 import { attempt, closeFileAction } from './fileActions';
 
@@ -13,15 +12,16 @@ export async function quitApp(session: DocumentSession): Promise<void> {
   quitting = true;
   await closeFileAction(session);
   // Exit even if closing failed: the working copy keeps the changes, and a window that can't quit is worse.
+  // Rust either exits or, for a Dock quit or logout that macOS is holding, tells macOS to go ahead.
   try {
-    await exit(0);
+    await invoke('quit_finished');
   } catch (e) {
     quitting = false;
     console.error('Astute Money: could not exit.', e);
   }
 }
 
-/** Activity tracking, change checks on focus, and the window-close and Cmd+Q quit flow. */
+/** Activity tracking, change checks on focus, and the quit flow (Cmd+Q, window close, Dock quit, logout). */
 export async function installLifecycle(session: DocumentSession): Promise<void> {
   const active = () => session.noteActivity();
   window.addEventListener('pointerdown', active);
