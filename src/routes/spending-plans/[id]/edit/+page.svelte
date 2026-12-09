@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { attempt } from '$lib/app/fileActions';
 	import { liveQuery } from '$lib/app/liveQuery.svelte';
@@ -7,9 +7,9 @@
 	import { formatDollars, formatPercent } from '$lib/format/money';
 	import { CATEGORY } from '$lib/spending/category';
 	import EditCategoryCard from '$lib/spending/EditCategoryCard.svelte';
-	import { planFormFields, validatePlanForm, type PlanFormFields } from '$lib/spending/planForm';
+	import { nextFormFields, validatePlanForm, type PlanFormFields } from '$lib/spending/planForm';
 	import { summarize } from '$lib/spending/planMath';
-	import { getPlan, updatePlanDetails } from '$lib/spending/plans';
+	import { getPlan, updatePlanDetails, type Plan } from '$lib/spending/plans';
 	import Badge from '$lib/ui/Badge.svelte';
 	import Button from '$lib/ui/Button.svelte';
 	import PageHeading from '$lib/ui/PageHeading.svelte';
@@ -22,14 +22,23 @@
 	const q = liveQuery((db) => getPlan(db, id));
 
 	let form = $state<PlanFormFields | null>(null);
+	// What the form was last filled with: while it still shows that (nothing typed), a changed plan refills it.
+	let lastFilled: PlanFormFields | null = null;
 	let errors = $state<Partial<Record<keyof PlanFormFields, string>>>({});
 	let busy = $state(false);
 	let saved = $state(false);
 	let savedTimer: ReturnType<typeof setTimeout> | undefined;
 
+	function refill(plan: Plan) {
+		const next = nextFormFields(form, lastFilled, plan);
+		form = next.form;
+		lastFilled = next.lastFilled;
+	}
+
+	// The plan loads, or changes underneath the form: a reload from the other Mac, an idle resume, "Open for editing".
 	$effect(() => {
 		const plan = q.data;
-		if (plan && form === null) form = planFormFields(plan);
+		if (plan) untrack(() => refill(plan));
 	});
 
 	onDestroy(() => clearTimeout(savedTimer));
@@ -47,7 +56,8 @@
 			errors = {};
 			saved = false;
 			clearTimeout(savedTimer);
-			const result = validatePlanForm(form);
+			const submitted = { ...form };
+			const result = validatePlanForm(submitted);
 			if (!result.ok) {
 				errors = result.errors;
 				return;
@@ -58,8 +68,12 @@
 				ok = true;
 			});
 			if (!ok) return;
+			// The saved plan replaces the submitted fields unless the user typed during the save (a reload landing
+			// meanwhile decides the same way). A reload that failed leaves the fields as submitted.
+			lastFilled = submitted;
 			await q.refresh();
-			if (q.data) form = planFormFields(q.data);
+			await q.settled();
+			if (q.data && !q.error) refill(q.data);
 			saved = true;
 			savedTimer = setTimeout(() => (saved = false), 2000);
 		} finally {

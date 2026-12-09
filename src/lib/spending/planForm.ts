@@ -36,6 +36,26 @@ export function planFormFields(plan: Plan): PlanFormFields {
   };
 }
 
+const sameFields = (a: PlanFormFields, b: PlanFormFields) =>
+  (Object.keys(EMPTY_PLAN_FORM) as (keyof PlanFormFields)[]).every((key) => a[key] === b[key]);
+
+/**
+ * The details form for `plan`, which just loaded or changed underneath it (the other Mac's save, say): filled from
+ * it while the form is empty or still shows what it was last filled with, else left as the user typed it. After a
+ * save, pass the submitted fields as `lastFilled`: the form then shows the saved plan unless typed in meanwhile.
+ */
+export function nextFormFields(
+  form: PlanFormFields | null,
+  lastFilled: PlanFormFields | null,
+  plan: Plan,
+): { form: PlanFormFields; lastFilled: PlanFormFields | null } {
+  if (form === null || (lastFilled !== null && sameFields(form, lastFilled))) {
+    const filled = planFormFields(plan);
+    return { form: filled, lastFilled: { ...filled } };
+  }
+  return { form, lastFilled };
+}
+
 const TOO_LONG = 'Keep the name to 255 characters or fewer.';
 
 /** Returns an error message, or null when the name is fine. */

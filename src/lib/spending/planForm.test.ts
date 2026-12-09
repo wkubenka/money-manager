@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_PLAN_FORM, planFormFields, validateItem, validatePlanForm, type PlanFormFields } from './planForm';
+import {
+  EMPTY_PLAN_FORM,
+  nextFormFields,
+  planFormFields,
+  validateItem,
+  validatePlanForm,
+  type PlanFormFields,
+} from './planForm';
+import type { Plan } from './plans';
 
 const fields = (over: Partial<PlanFormFields> = {}) => ({ ...EMPTY_PLAN_FORM, name: 'My Plan', monthlyIncome: '5000.00', ...over });
 
@@ -47,5 +55,62 @@ describe('item validation', () => {
     expect(validateItem({ name: 'X', amount: '' })).toEqual({ ok: false, errors: { amount: 'Enter an amount.' } });
     expect(validateItem({ name: 'X', amount: '5k' })).toEqual({ ok: false, errors: { amount: 'Enter an amount, like 150.00.' } });
     expect(validateItem({ name: 'x'.repeat(256), amount: '1' })).toEqual({ ok: false, errors: { name: 'Keep the name to 255 characters or fewer.' } });
+  });
+});
+
+describe('refilling the plan details form', () => {
+  const plan = (over: Partial<Plan> = {}): Plan => ({
+    id: 1,
+    name: 'Mine',
+    monthlyIncome: 500000,
+    grossMonthlyIncome: 0,
+    preTaxInvestments: 0,
+    fixedCostsMiscPercent: 15,
+    isCurrent: true,
+    items: [],
+    ...over,
+  });
+  const loaded = planFormFields(plan());
+  // The other Mac's save, picked up by a reload.
+  const theirs = plan({ name: 'Theirs', monthlyIncome: 650000 });
+
+  it('fills the form on the first load', () => {
+    const next = nextFormFields(null, null, plan());
+    expect(next).toEqual({ form: loaded, lastFilled: loaded });
+    expect(next.form).not.toBe(next.lastFilled);
+  });
+
+  it('refills a form nobody typed in when the plan changes underneath it', () => {
+    expect(nextFormFields({ ...loaded }, loaded, theirs)).toEqual({
+      form: planFormFields(theirs),
+      lastFilled: planFormFields(theirs),
+    });
+  });
+
+  it('leaves a form the user typed in alone when the plan changes underneath it', () => {
+    const typed = { ...loaded, name: 'Typed' };
+    const next = nextFormFields(typed, loaded, theirs);
+    expect(next.form).toBe(typed);
+    expect(next.lastFilled).toEqual(loaded);
+  });
+
+  describe('after a save, with the submitted fields as last filled', () => {
+    const submitted = { ...loaded, monthlyIncome: '$6,000.00' };
+    const saved = plan({ monthlyIncome: 600000 });
+
+    it('shows the saved plan when nothing was typed during the save', () => {
+      expect(nextFormFields({ ...submitted }, submitted, saved)).toEqual({
+        form: { ...loaded, monthlyIncome: '6000' },
+        lastFilled: { ...loaded, monthlyIncome: '6000' },
+      });
+    });
+
+    it('keeps what was typed during the save, and a later change underneath still leaves it alone', () => {
+      const typed = { ...submitted, name: 'Typed during the save' };
+      const next = nextFormFields(typed, submitted, saved);
+      expect(next.form).toBe(typed);
+      expect(next.lastFilled).toEqual(submitted);
+      expect(nextFormFields(next.form, next.lastFilled, theirs).form).toBe(typed);
+    });
   });
 });
