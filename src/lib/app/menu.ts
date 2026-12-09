@@ -1,6 +1,5 @@
 import { Menu, MenuItem, Submenu } from '@tauri-apps/api/menu';
 import type { DocumentSession } from '../document/session';
-import { fileLabel } from '../document/naming';
 import { PluginSettings } from '../settings/pluginSettings';
 import {
   attempt,
@@ -11,6 +10,7 @@ import {
   saveAsDialog,
 } from './fileActions';
 import { quitApp } from './lifecycle';
+import { readRecentFiles, recentLabels } from './recentFiles';
 
 /** Builds the native menu, and keeps Open Recent and the file-specific items current as the view changes. */
 export async function installAppMenu(session: DocumentSession): Promise<void> {
@@ -83,14 +83,15 @@ export async function installAppMenu(session: DocumentSession): Promise<void> {
   await menu.setAsAppMenu();
 
   async function rebuildRecent(): Promise<void> {
-    const paths = ((await settings.get<string[]>('recentFiles')) ?? []).filter((p) => typeof p === 'string');
+    const paths = await readRecentFiles(settings);
     for (const old of await recent.items()) await recent.remove(old);
     if (paths.length === 0) {
       await recent.append(await MenuItem.new({ text: 'No Recent Files', enabled: false }));
       return;
     }
-    for (const path of paths) {
-      await recent.append(await item(fileLabel(path), () => session.openFile(path)));
+    const labels = recentLabels(paths);
+    for (const [i, path] of paths.entries()) {
+      await recent.append(await item(labels[i], () => session.openFile(path)));
     }
   }
 

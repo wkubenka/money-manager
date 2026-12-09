@@ -1,5 +1,5 @@
 import { readonly, writable, type Readable, type Writable } from 'svelte/store';
-import { addRecent } from '../app/recentFiles';
+import { addRecent, readRecentFiles } from '../app/recentFiles';
 import { importBackup } from '../backup/importBackup';
 import type { Backup } from '../backup/schema';
 import type { Db, DocumentInfo, SqlValue } from '../db/types';
@@ -475,7 +475,7 @@ export class DocumentSession {
 
   private async rememberFile(target: string): Promise<void> {
     const { settings } = this.deps;
-    const recent = (await settings.get<string[]>('recentFiles')) ?? [];
+    const recent = await readRecentFiles(settings);
     await settings.set('lastFile', target);
     await settings.set('recentFiles', addRecent(recent, target));
   }
