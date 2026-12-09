@@ -32,6 +32,9 @@ interface OpenDoc {
   record: WorkingCopyRecord;
 }
 
+/** The document a db call is for: its id, null for none (refused), or undefined for whatever is open. */
+type CallFor = number | null | undefined;
+
 /** How an open shows the document: editable, or read-only and why. */
 type Access = Pick<OpenView, 'mode' | 'readOnlyReason' | 'lockedBy'>;
 const EDITABLE: Access = { mode: 'editable', readOnlyReason: null, lockedBy: null };
@@ -60,9 +63,9 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 export class DocumentSession {
   readonly view: Readable<SessionView>;
   /**
-   * The open document for features: calls wait out a reload, idle resume or another file opening. One made for
-   * the document on screen is refused with `DocumentChangedError` if another document opened (or it closed)
-   * meanwhile. Writes need it open and editable.
+   * The open document: calls wait out a reload, idle resume or another file opening. One made for the document on
+   * screen is refused with `DocumentChangedError` if another document opened (or it closed) meanwhile. Writes need
+   * it open and editable. Pages and components use `pinnedDb()`, which also refuses calls made after a switch.
    */
   readonly db: Db;
 
@@ -106,7 +109,7 @@ export class DocumentSession {
     this.io = new DocumentIo(deps, this.timings, this.now);
     this.viewStore = writable<SessionView>(this.current);
     this.view = readonly(this.viewStore);
-    this.db = this.guardedDb();
+    this.db = this.guardedDb(() => this.shownDocId ?? undefined);
   }
 
   /** Reopens the last file, or shows the welcome screen (with the error if the last file can't be opened). */
@@ -204,6 +207,17 @@ export class DocumentSession {
     if (this.doc) this.updateView(this.doc, { notice: null });
   }
 
+  /**
+   * A Db for the document on screen now: its calls go through like `db`'s, but every one is refused with
+   * `DocumentChangedError` once another document opens or it closes, even a call made after the switch (the next
+   * write in a chain the old page began), and all of them if no document was showing. Pages and components make
+   * one at init: they mount only while a document is open, and fresh for another one.
+   */
+  pinnedDb(): Db {
+    const docId = this.shownDocId;
+    return this.guardedDb(() => docId);
+  }
+
   /** Resolves once the queue is empty, including work queued while waiting. */
   async settled(): Promise<void> {
     let tail: Promise<void>;
@@ -249,27 +263,27 @@ export class DocumentSession {
 
   // Guarded db and change tracking.
 
-  private guardedDb(): Db {
+  /** `callFor` says which document a call is for, as the call is made (see `refuseIfChanged`). */
+  private guardedDb(callFor: () => CallFor): Db {
     const { driver } = this.deps;
     return {
       select: async <T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]> => {
-        const shown = this.shownDocId;
+        const docId = callFor();
         if (this.barrier) await this.passBarrier();
-        this.refuseIfChanged(shown);
+        this.refuseIfChanged(docId);
         return driver.select<T>(sql, params);
       },
-      execute: (sql, params) => this.guardedWrite(() => driver.execute(sql, params)),
-      transaction: (statements) => this.guardedWrite(() => driver.transaction(statements)),
+      execute: (sql, params) => this.guardedWrite(callFor(), () => driver.execute(sql, params)),
+      transaction: (statements) => this.guardedWrite(callFor(), () => driver.transaction(statements)),
     };
   }
 
-  private async guardedWrite<T>(write: () => Promise<T>): Promise<T> {
-    const shown = this.shownDocId;
+  private async guardedWrite<T>(docId: CallFor, write: () => Promise<T>): Promise<T> {
     // A write is activity too: after an idle release it retakes the file first.
     if (this.idleReleased) this.noteActivity();
     // Counted as in flight only after the wait, so a close queued ahead of a resume can't deadlock on it.
     if (this.barrier) await this.passBarrier();
-    this.refuseIfChanged(shown);
+    this.refuseIfChanged(docId);
     if (!this.acceptsWrites()) throw new ReadOnlyError();
     const op = write().then(async (result) => {
       await this.markDirty();
@@ -284,13 +298,14 @@ export class DocumentSession {
   }
 
   /**
-   * A call made for the document on screen (`shown`, its id) never runs against another one: if another file
-   * opened, a new file was created (even over the same path), or the document closed while it waited, it's
-   * refused (pages for the new file mount fresh). A reopen, reload or Save As keeps the document, so its calls go
-   * through. Calls made with no document showing are left as they were.
+   * A call made for a document (`docId`, its id) never runs against another one: if another file opened, a new
+   * file was created (even over the same path), or the document closed while it waited, it's refused (pages for
+   * the new file mount fresh). A reopen, reload or Save As keeps the document, so its calls go through. A call for
+   * no document (null: a pinned Db made with none showing) is always refused; `db`'s calls made with none showing
+   * (undefined) are left as they were.
    */
-  private refuseIfChanged(shown: number | null): void {
-    if (shown !== null && this.doc?.id !== shown) throw new DocumentChangedError();
+  private refuseIfChanged(docId: CallFor): void {
+    if (docId !== undefined && this.doc?.id !== docId) throw new DocumentChangedError();
   }
 
   private acceptsWrites(): boolean {
@@ -515,6 +530,7 @@ export class DocumentSession {
     this.setView({
       kind: 'open',
       targetPath: doc.target,
+      docId: doc.id,
       ...access,
       meta,
       server: serverLabel(doc.record.smbSource),
@@ -969,7 +985,7 @@ export class DocumentSession {
   private setView(view: SessionView): void {
     this.current = view;
     // An open view always shows `this.doc` (`activate` sets it first): db calls made now are for it.
-    this.shownDocId = view.kind === 'open' ? (this.doc?.id ?? null) : null;
+    this.shownDocId = view.kind === 'open' ? view.docId : null;
     this.viewStore.set(view);
   }
 

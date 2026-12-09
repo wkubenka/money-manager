@@ -14,6 +14,7 @@
 	} from './windfall';
 
 	const session = getSession();
+	const db = session.pinnedDb();
 	const editable = canEdit(session);
 	const q = liveQuery(getWindfallSplit);
 
@@ -51,7 +52,7 @@
 		try {
 			let saved = false;
 			await attempt(async () => {
-				await saveWindfallSplit(session.db, numbers);
+				await saveWindfallSplit(db, numbers);
 				saved = true;
 			});
 			if (saved) {

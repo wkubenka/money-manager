@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../db/types';
@@ -58,6 +59,23 @@ describe('createLiveQuery', () => {
     await h.advance(pollMs);
     await q.settled();
     expect(q.data).toBe(1);
+  });
+
+  it('gives each load a Db for the file on screen when it started, refused once another file opens', async () => {
+    await openSeeded();
+    const dbs: Db[] = [];
+    const q = start((db) => {
+      dbs.push(db);
+      return countPlans(db);
+    });
+    await q.settled();
+
+    await h.session.createFile(path.join(h.shareRoot, 'Other.astute'));
+    await q.settled();
+
+    expect(dbs).toHaveLength(2);
+    await expect(countPlans(dbs[0])).rejects.toBeInstanceOf(DocumentChangedError);
+    expect(await countPlans(dbs[1])).toBe(0);
   });
 
   it('keeps the last data and shows no error when the open file changed mid-load', async () => {

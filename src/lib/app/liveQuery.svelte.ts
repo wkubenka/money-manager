@@ -24,7 +24,8 @@ export function createLiveQuery<T>(session: DocumentSession, load: (db: Db) => P
     const mine = ++seq;
     const p = (async () => {
       try {
-        const result = await load(session.db);
+        // Pinned per load, so one load never reads from two files.
+        const result = await load(session.pinnedDb());
         if (mine !== seq) return;
         data = result;
         error = null;

@@ -16,6 +16,7 @@
 	import TextField from '$lib/ui/TextField.svelte';
 
 	const session = getSession();
+	const db = session.pinnedDb();
 	const editable = canEdit(session);
 	const id = Number(page.params.id);
 	const q = liveQuery((db) => getPlan(db, id));
@@ -53,7 +54,7 @@
 			}
 			let ok = false;
 			await attempt(async () => {
-				await updatePlanDetails(session.db, plan.id, result.values);
+				await updatePlanDetails(db, plan.id, result.values);
 				ok = true;
 			});
 			if (!ok) return;

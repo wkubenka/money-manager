@@ -28,7 +28,7 @@
 		onchange: () => Promise<void>;
 	} = $props();
 
-	const session = getSession();
+	const db = getSession().pinnedDb();
 	const meta = $derived(CATEGORY[category]);
 	const items = $derived(plan.items.filter((i) => i.category === category));
 	const ids = $derived(items.map((i) => i.id));
@@ -64,7 +64,7 @@
 
 	function onReorder(orderedIds: number[]) {
 		return run(async () => {
-			await attempt(() => reorderItems(session.db, plan.id, category, orderedIds));
+			await attempt(() => reorderItems(db, plan.id, category, orderedIds));
 			await onchange();
 		});
 	}
@@ -124,7 +124,7 @@
 			}
 			let saved = false;
 			await attempt(async () => {
-				await updateItem(session.db, id, result.values.name, result.values.amount);
+				await updateItem(db, id, result.values.name, result.values.amount);
 				saved = true;
 			});
 			if (!saved) return;
@@ -153,7 +153,7 @@
 			}
 			let saved = false;
 			await attempt(async () => {
-				await addItem(session.db, plan.id, category, result.values.name, result.values.amount);
+				await addItem(db, plan.id, category, result.values.name, result.values.amount);
 				saved = true;
 			});
 			if (!saved) return;
@@ -181,7 +181,7 @@
 		let removed = false;
 		await run(async () => {
 			await attempt(async () => {
-				await removeItem(session.db, id);
+				await removeItem(db, id);
 				removed = true;
 			});
 			if (!removed) return;

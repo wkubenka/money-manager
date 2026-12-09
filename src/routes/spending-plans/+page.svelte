@@ -16,6 +16,7 @@
 	import WindfallPanel from '$lib/windfall/WindfallPanel.svelte';
 
 	const session = getSession();
+	const db = session.pinnedDb();
 	const editable = canEdit(session);
 	const q = liveQuery(listPlans);
 
@@ -43,7 +44,7 @@
 		const plan = selected;
 		if (!plan) return;
 		return run(async () => {
-			await makeCurrent(session.db, plan.id);
+			await makeCurrent(db, plan.id);
 			await q.refresh();
 		});
 	}
@@ -52,7 +53,7 @@
 		const plan = selected;
 		if (!plan) return;
 		return run(async () => {
-			await deletePlan(session.db, plan.id);
+			await deletePlan(db, plan.id);
 			await q.refresh();
 			selectedId = undefined;
 			confirmingDelete = false;
@@ -63,7 +64,7 @@
 		const plan = selected;
 		if (!plan) return;
 		return run(async () => {
-			const newId = await copyPlan(session.db, plan.id);
+			const newId = await copyPlan(db, plan.id);
 			confirmingNew = false;
 			await goto(`/spending-plans/${newId}/edit`);
 		});

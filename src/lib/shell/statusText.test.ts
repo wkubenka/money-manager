@@ -8,6 +8,7 @@ function view(over: Partial<OpenView>): OpenView {
   return {
     kind: 'open',
     targetPath: '/Volumes/x/My Money.astute',
+    docId: 1,
     mode: 'editable',
     readOnlyReason: null,
     lockedBy: null,

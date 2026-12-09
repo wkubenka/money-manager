@@ -11,6 +11,7 @@
 	import TextField from '$lib/ui/TextField.svelte';
 
 	const session = getSession();
+	const db = session.pinnedDb();
 	const editable = canEdit(session);
 	const q = liveQuery(listPlans);
 
@@ -35,7 +36,7 @@
 			}
 			let newId: number | undefined;
 			await attempt(async () => {
-				newId = await createPlan(session.db, result.values, includeDefaults);
+				newId = await createPlan(db, result.values, includeDefaults);
 			});
 			if (newId !== undefined) await goto(`/spending-plans/${newId}/edit`);
 		} finally {
