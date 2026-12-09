@@ -43,11 +43,14 @@ export class NodeDbDriver implements DbDriver {
     return { rowsAffected: r.changes, lastInsertId: Number(r.lastInsertRowid) };
   }
 
-  async transaction(statements: Statement[]): Promise<void> {
+  async transaction(statements: Statement[]): Promise<ExecResult[]> {
     const db = this.db;
-    db.transaction(() => {
-      for (const s of statements) db.prepare(s.sql).run(...(s.params ?? []));
-    })();
+    return db.transaction(() =>
+      statements.map((s) => {
+        const r = db.prepare(s.sql).run(...(s.params ?? []));
+        return { rowsAffected: r.changes, lastInsertId: Number(r.lastInsertRowid) };
+      })
+    )();
   }
 
   async vacuumInto(path: string): Promise<void> {
