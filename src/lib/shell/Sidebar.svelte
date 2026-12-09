@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { getSession } from '../app/sessionContext';
+	import { DocumentChangedError } from '../document/errors';
 	import type { OpenView } from '../document/sessionTypes';
 	import Icon from '../ui/Icon.svelte';
 	import StatusIndicator from './StatusIndicator.svelte';
@@ -20,7 +21,11 @@
 			.then((rows) => {
 				if (live) hasDebt = Number(rows[0]?.has_debt) === 1;
 			})
-			.catch((e) => console.error('Astute Money: could not check for debt accounts.', e));
+			.catch((e) => {
+				// Another file opened before the check ran: the effect runs again for it.
+				if (e instanceof DocumentChangedError) return;
+				console.error('Astute Money: could not check for debt accounts.', e);
+			});
 		return () => {
 			live = false;
 		};
