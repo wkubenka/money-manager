@@ -53,9 +53,9 @@
 		if (!plan) return;
 		return run(async () => {
 			await deletePlan(session.db, plan.id);
+			await q.refresh();
 			selectedId = undefined;
 			confirmingDelete = false;
-			await q.refresh();
 		});
 	}
 
@@ -76,6 +76,7 @@
 
 <PageHeading eyebrow="Spending Plans" title="Conscious Spending" subtitle="Allocate your take-home across four buckets">
 	{#snippet actions()}
+		{#if q.data}
 		{#if selected}
 			<Button href="/spending-plans/{selected.id}/edit" disabled={!$editable}>
 				<Icon name="pencil-square" class="size-4" />
@@ -94,6 +95,7 @@
 					New plan
 				</Button>
 			{/if}
+		{/if}
 		{/if}
 	{/snippet}
 </PageHeading>
@@ -120,6 +122,7 @@
 				{@const active = plan.id === selected.id}
 				<button
 					type="button"
+					aria-pressed={active}
 					onclick={() => (selectedId = plan.id)}
 					class="min-w-[200px] cursor-pointer rounded-[10px] border px-[18px] py-3 text-left transition-all {active
 						? 'border-vault-accent bg-vault-card'
