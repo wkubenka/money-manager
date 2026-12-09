@@ -32,7 +32,7 @@
 	);
 </script>
 
-{#if href}
+{#if href && !disabled}
 	<a {href} class={classes}>{@render children()}</a>
 {:else}
 	<button {type} {onclick} {disabled} class={classes}>
