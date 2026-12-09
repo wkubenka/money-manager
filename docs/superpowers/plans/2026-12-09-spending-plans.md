@@ -228,7 +228,7 @@ Run: `npx vitest run src/lib/shell src/lib/document/session.offline.test.ts src/
 - [ ] **Step 3: Implement**
 
 - In `activate`, a read-only access with a pending record gets `saveState` `'offline'` when the reason is `unreachable`, or `'held'` when it is `openElsewhere`. This replaces `offlinePending`.
-- In `yieldFile`, the switch to read-only runs in a `finally` after the write-back. If the record is still pending, it patches in `saveState: 'held'`. Keep the existing `doc === this.doc && this.canWriteBack(doc)` condition, and evaluate it before the write-back: the write-back may move to offline or conflict, and those must stay.
+- In `yieldFile`, the switch to read-only runs in a `finally` after the write-back. If the record is still pending, it patches in `saveState: 'held'`. Keep the existing `doc === this.doc && this.canWriteBack(doc)` condition, evaluated after the write-back as today. A write-back that goes offline or shows the conflict leaves the view no longer editable, so those views stay. One that throws leaves it editable, so it switches to read-only.
 - `statusText('held')` returns `Not saved · open on ${view.lockedBy ?? 'another Mac'}`.
 - `ReadOnlyBanner`: when the reason is `openElsewhere` and `hasPendingChanges` is true, add the line: "Changes from this Mac haven't been saved to the server yet. They'll be saved when you open it for editing."
 
