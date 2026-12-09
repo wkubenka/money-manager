@@ -99,14 +99,14 @@
 			{#if form}
 				<form onsubmit={onSubmit}>
 					<div class="grid grid-cols-2 gap-4">
-						<TextField label="Plan name" bind:value={form.name} error={errors.name} {disabled} />
+						<TextField label="Plan name" bind:value={form.name} error={errors.name} disabled={!$editable} />
 						<TextField
 							label="Monthly take-home"
 							prefix="$"
 							inputmode="decimal"
 							bind:value={form.monthlyIncome}
 							error={errors.monthlyIncome}
-							{disabled}
+							disabled={!$editable}
 						/>
 						<TextField
 							label="Gross monthly income"
@@ -115,7 +115,7 @@
 							inputmode="decimal"
 							bind:value={form.grossMonthlyIncome}
 							error={errors.grossMonthlyIncome}
-							{disabled}
+							disabled={!$editable}
 						/>
 						<TextField
 							label="Pre-tax investments"
@@ -124,7 +124,7 @@
 							inputmode="decimal"
 							bind:value={form.preTaxInvestments}
 							error={errors.preTaxInvestments}
-							{disabled}
+							disabled={!$editable}
 						/>
 						<TextField
 							label="Fixed costs buffer"
@@ -136,7 +136,7 @@
 							suffix="%"
 							bind:value={form.fixedCostsMiscPercent}
 							error={errors.fixedCostsMiscPercent}
-							{disabled}
+							disabled={!$editable}
 						/>
 					</div>
 

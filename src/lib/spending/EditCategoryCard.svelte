@@ -37,6 +37,9 @@
 
 	let busy = $state(false);
 	const disabled = $derived(!editable || busy);
+	// Inputs stay enabled during a write so the field being typed in keeps focus.
+	const inputsDisabled = $derived(!editable);
+	let cardEl = $state<HTMLElement>();
 
 	let editingId = $state<number | null>(null);
 	let editFields = $state<ItemFields>({ name: '', amount: '' });
@@ -74,9 +77,28 @@
 		editErrors = {};
 	}
 
+	async function focusEditButton(id: number) {
+		await tick();
+		cardEl?.querySelector<HTMLElement>(`[data-item-id="${id}"] button[aria-label="Edit item"]`)?.focus();
+	}
+
+	async function focusAfterRemove(id: number | undefined) {
+		await tick();
+		if (id !== undefined) {
+			const button = cardEl?.querySelector<HTMLElement>(`[data-item-id="${id}"] button[aria-label="Edit item"]`);
+			if (button) {
+				button.focus();
+				return;
+			}
+		}
+		nameInput?.focus();
+	}
+
 	function cancelEdit() {
+		const id = editingId;
 		editingId = null;
 		editErrors = {};
+		if (id !== null) void focusEditButton(id);
 	}
 
 	function onEditKey(event: KeyboardEvent) {
@@ -89,10 +111,11 @@
 		}
 	}
 
-	function saveEdit() {
+	async function saveEdit() {
 		const id = editingId;
 		if (id === null) return;
-		return run(async () => {
+		let closed = false;
+		await run(async () => {
 			editErrors = {};
 			const result = validateItem(editFields);
 			if (!result.ok) {
@@ -106,8 +129,10 @@
 			});
 			if (!saved) return;
 			editingId = null;
+			closed = true;
 			await onchange();
 		});
+		if (closed) await focusEditButton(id);
 	}
 
 	function onAddKey(event: KeyboardEvent) {
@@ -117,8 +142,9 @@
 		}
 	}
 
-	function submitAdd() {
-		return run(async () => {
+	async function submitAdd() {
+		let added = false;
+		await run(async () => {
 			addErrors = {};
 			const result = validateItem(addFields);
 			if (!result.ok) {
@@ -133,10 +159,13 @@
 			if (!saved) return;
 			addFields = { name: '', amount: '' };
 			addErrors = {};
+			added = true;
 			await onchange();
+		});
+		if (added) {
 			await tick();
 			nameInput?.focus();
-		});
+		}
 	}
 
 	function confirmRemove(id: number) {
@@ -144,11 +173,13 @@
 		confirmingRemove = true;
 	}
 
-	function onRemove() {
+	async function onRemove() {
 		const id = removingId;
 		if (id === null) return;
-		return run(async () => {
-			let removed = false;
+		const index = items.findIndex((i) => i.id === id);
+		const neighbour = (items[index + 1] ?? items[index - 1])?.id;
+		let removed = false;
+		await run(async () => {
 			await attempt(async () => {
 				await removeItem(session.db, id);
 				removed = true;
@@ -157,10 +188,16 @@
 			confirmingRemove = false;
 			await onchange();
 		});
+		if (removed) {
+			// Let the dialog finish returning focus, then land on a control that still exists.
+			await tick();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			await focusAfterRemove(neighbour);
+		}
 	}
 </script>
 
-<div class="rounded-2xl border border-vault-card-bd bg-vault-card px-[26px] py-5">
+<div bind:this={cardEl} class="rounded-2xl border border-vault-card-bd bg-vault-card px-[26px] py-5">
 	<div class="mb-3.5 flex items-center gap-2.5">
 		<span class="size-[7px] rounded-full" style="background: {meta.color};"></span>
 		<span class="font-display text-[15px] font-normal text-vault-text">{meta.label}</span>
@@ -174,27 +211,30 @@
 			use:sortable={{ ids, handle: '.drag-handle', disabled: !editable, onreorder: onReorder }}
 		>
 			{#each items as item, i (item.id)}
-				<div class="group flex items-center gap-2 py-2 {i > 0 ? 'border-t border-vault-card-bd' : ''}">
+				<div data-item-id={item.id} class="group flex items-center gap-2 py-2 {i > 0 ? 'border-t border-vault-card-bd' : ''}">
 					{#if editingId === item.id}
 						<div class="flex flex-1 flex-wrap items-start gap-2">
 							<div class="min-w-0 flex-1">
 								<TextField
 									size="sm"
+									ariaLabel="Item name"
+									autofocus
 									bind:value={editFields.name}
 									error={editErrors.name}
 									onkeydown={onEditKey}
-									{disabled}
+									disabled={inputsDisabled}
 								/>
 							</div>
 							<div class="w-28">
 								<TextField
 									size="sm"
+									ariaLabel="Item amount"
 									prefix="$"
 									inputmode="decimal"
 									bind:value={editFields.amount}
 									error={editErrors.amount}
 									onkeydown={onEditKey}
-									{disabled}
+									disabled={inputsDisabled}
 								/>
 							</div>
 							<Button size="xs" variant="primary" onclick={saveEdit} {disabled}>Save</Button>
@@ -227,24 +267,26 @@
 				<TextField
 					id="new-item-name-{category}"
 					size="sm"
+					ariaLabel="New item name"
 					placeholder="Add {meta.label.toLowerCase()} item"
 					bind:value={addFields.name}
 					bind:inputRef={nameInput}
 					error={addErrors.name}
 					onkeydown={onAddKey}
-					{disabled}
+					disabled={inputsDisabled}
 				/>
 			</div>
 			<div class="w-32">
 				<TextField
 					size="sm"
+					ariaLabel="New item amount"
 					prefix="$"
 					placeholder="0.00"
 					inputmode="decimal"
 					bind:value={addFields.amount}
 					error={addErrors.amount}
 					onkeydown={onAddKey}
-					{disabled}
+					disabled={inputsDisabled}
 				/>
 			</div>
 			<IconButton icon="plus" label="Add item" onclick={submitAdd} {disabled} />

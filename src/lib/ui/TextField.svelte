@@ -1,6 +1,7 @@
 <script lang="ts">
 	let {
 		label,
+		ariaLabel,
 		value = $bindable(),
 		error,
 		description,
@@ -20,6 +21,8 @@
 		inputRef = $bindable()
 	}: {
 		label?: string;
+		/** Accessible name for the input when there is no visible `label`. */
+		ariaLabel?: string;
 		value: string;
 		error?: string;
 		description?: string;
@@ -72,6 +75,7 @@
 			{disabled}
 			{autofocus}
 			{onkeydown}
+			aria-label={label ? undefined : ariaLabel}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}
 			class="w-full min-w-0 bg-transparent text-[13px] text-vault-text placeholder:text-vault-muted focus:outline-none {size ===
