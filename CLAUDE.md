@@ -42,10 +42,13 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/document/` — schema/migrations, invariants, meta, lock file, working-copy record, naming, errors, and `session.ts` (DocumentSession: open, autosave write-back, locks, polling, read-only fallback, conflicts)
 - `src/lib/backup/` — JSON backup import from the old app
 - `src/lib/testing/` — Node test doubles (better-sqlite3 driver, node:fs file store, in-memory settings) and the session test harness
-- `src/lib/app/` (bootstrap, menu, lifecycle, file actions), `src/lib/shell/`, `src/lib/screens/`, `src/lib/ui/`, `src/lib/format/`
-- `src/routes/` — SvelteKit pages (feature pages are placeholders until ported)
+- `src/lib/app/` (bootstrap, menu, lifecycle, file actions), `src/lib/shell/`, `src/lib/screens/`, `src/lib/ui/`, `src/lib/format/` (`money.ts`: money formatting and parsing, cents ↔ dollars, matching the old app)
+- `src/lib/spending/` — spending categories, plan math, plan data access, plan/item form validation, and the plan page components
+- `src/lib/windfall/` — the windfall split and its panel
+- `src/routes/` — SvelteKit pages (Spending Plans is ported; the other feature pages are placeholders until ported)
 - `site/` — static marketing site
 - `docs/superpowers/` — design specs and plans
+- `scripts/parity/` — PHP scripts that generate golden outputs from the old app's formulas (run with PHP 8.3)
 
 ### Static Marketing Site
 
