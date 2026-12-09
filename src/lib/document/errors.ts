@@ -22,3 +22,11 @@ export class ReadOnlyError extends Error {
     this.name = 'ReadOnlyError';
   }
 }
+
+/** A db call made for the document on screen, refused because another file opened (or it closed) meanwhile. */
+export class DocumentChangedError extends Error {
+  constructor() {
+    super('The open file changed before this could finish.');
+    this.name = 'DocumentChangedError';
+  }
+}

@@ -75,7 +75,10 @@
 						<ReadOnlyBanner {view} {session} />
 					{/if}
 					<div role="main" class="flex-1 overflow-y-auto p-10">
-						{@render children()}
+						<!-- A different file mounts pages fresh: nothing of the old file's state carries over. -->
+						{#key view.targetPath}
+							{@render children()}
+						{/key}
 					</div>
 				</div>
 			</div>
