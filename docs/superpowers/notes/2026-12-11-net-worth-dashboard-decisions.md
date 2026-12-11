@@ -34,8 +34,8 @@ Each says what was decided, why, and what it costs if wrong.
 4. **`TOO_LARGE`.** Amounts like `1e400` now show `That amount is too large.` from the shared helpers in `src/lib/forms/fields.ts`. This also changes the Spending Plans form from plan 1 (decision 7).
 5. **The display font.** At the author's request, Fraunces was replaced by DM Sans for all display type: headings, hero numbers, plan names, and the Astute wordmark. This also changes plan 1's pages. Commit 45a10b1.
 
-6. **The Birthday field is typed, not a date picker.** The old app used a native date input. In WebKit that splits into month, day and year boxes you have to tab between, so at the author's request after the hand test it is a plain text field with an `MM/DD/YYYY` placeholder. It accepts `05/15/1990`, `5/15/1990` (with `/`, `-` or `.`), `05151990` and `1990-05-15`. A saved birthday shows as `MM/DD/YYYY`. Something that isn't a real date shows `Enter a date like 05/15/1990.`; a date today or later still shows `Enter a date before today.` It saves on blur or Enter, as before (`parseTypedDate` and `typedDate` in `src/lib/format/dates.ts`).
-7. **Visions can't be dragged between categories**, as in the old app: each vision list sorts on its own, and a vision's category is set only when it's added. Moving between categories is GitHub issue #10.
+6. **Visions can't be dragged between categories**, as in the old app: each vision list sorts on its own, and a vision's category is set only when it's added. Moving between categories is GitHub issue #10.
+7. **The Birthday field stays a native date input**, as in the old app. In WebKit it splits into month, day and year parts you tab between. A plain typed `MM/DD/YYYY` field was tried after the hand test (d1e3f31) and reverted at the author's request, because it was more annoying to use.
 
 ## Deferred follow-ups
 
@@ -62,4 +62,4 @@ Left for the author after the Task 12 hand test (the scripted hand test passed a
 - Drag both vision levels (categories and visions) with a real mouse; the hand test used synthetic drags.
 - Check the visual look: the `-m-10` edge-to-edge hero, hover and focus reveal, and the DM Sans display type.
 - Compare an imported real backup (a copy, never the real file) side by side with v1.5.2.
-- Type a birthday with real keys (for example `05151990` or `5/15/1990`) on both the Net Worth page and the Dashboard, and check that it saves once on Tab or Enter and that the editor stays on both pages until focus leaves it.
+- Type a birthday with real keys (for example 05 15 1990) on both the Net Worth page and the Dashboard, and check that it saves once on Tab or Enter, not per digit, and that the editor stays on both pages until focus leaves it.

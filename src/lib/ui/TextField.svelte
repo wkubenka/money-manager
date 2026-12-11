@@ -32,7 +32,7 @@
 		prefix?: string;
 		suffix?: string;
 		inputmode?: 'text' | 'numeric' | 'decimal';
-		type?: 'text' | 'number';
+		type?: 'text' | 'number' | 'date';
 		min?: number | string;
 		max?: number | string;
 		step?: number;

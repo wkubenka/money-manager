@@ -7,8 +7,6 @@ import {
 	monthDayLabel,
 	monthName,
 	monthYearAfter,
-	parseTypedDate,
-	typedDate,
 } from './dates';
 
 describe('dates', () => {
@@ -43,25 +41,5 @@ describe('dates', () => {
 		expect(isYmd('2026-02-29')).toBe(false);
 		expect(isYmd('2028-02-29')).toBe(true);
 		expect(isYmd('2026-2-1')).toBe(false);
-	});
-	it.each([
-		['05/15/1990', '1990-05-15'],
-		['5/15/1990', '1990-05-15'],
-		['5/5/1990', '1990-05-05'],
-		['05151990', '1990-05-15'],
-		['05-15-1990', '1990-05-15'],
-		['5.15.1990', '1990-05-15'],
-		[' 05/15/1990 ', '1990-05-15'],
-		['1990-05-15', '1990-05-15'],
-		['02/29/2000', '2000-02-29'],
-	])('parseTypedDate(%j) is %s', (text, ymd) => expect(parseTypedDate(text)).toBe(ymd));
-	it.each(['', '13/01/1990', '00/10/1990', '02/30/1990', '02/29/2023', '5/15/90', '0515199', '051519901', 'May 15 1990', '1990/05/15', '5//15/1990'])(
-		'parseTypedDate(%j) is null',
-		(text) => expect(parseTypedDate(text)).toBeNull(),
-	);
-	it('typedDate shows a stored date as MM/DD/YYYY', () => {
-		expect(typedDate('1990-05-15')).toBe('05/15/1990');
-		expect(typedDate('2000-02-29')).toBe('02/29/2000');
-		expect(parseTypedDate(typedDate('1985-03-02'))).toBe('1985-03-02');
 	});
 });
