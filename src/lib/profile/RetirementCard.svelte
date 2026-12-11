@@ -64,8 +64,7 @@
 		<div class="mt-4 rounded-[10px] border border-vault-accent/25 bg-vault-accent/10 px-[18px] py-4">
 			<div class="text-[10px] font-semibold tracking-[0.13em] text-vault-accent">SAFE WITHDRAWAL</div>
 			<div class="mt-1">
-				<span class="font-display text-[22px] font-light text-vault-text">{rawDollars(projection.safeMonthlyCents)}</span>
-				<span class="text-[12px] text-vault-muted">/mo</span>
+				<span class="font-display text-[22px] font-light text-vault-text">{rawDollars(projection.safeMonthlyCents)}</span><span class="text-[12px] text-vault-muted">/mo</span>
 			</div>
 			<div class="text-[11px] text-vault-muted">
 				at {percentLabel(assumedRate(profile.withdrawalRate))}% withdrawal rate

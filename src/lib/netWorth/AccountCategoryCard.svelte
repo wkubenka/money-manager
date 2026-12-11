@@ -51,6 +51,7 @@
 	let addFields = $state<AccountFields>({ ...EMPTY_ACCOUNT_FIELDS });
 	let addErrors = $state<Errors>({});
 	let nameInput = $state<HTMLInputElement>();
+	let cardEl = $state<HTMLElement>();
 
 	let removingId = $state<number | null>(null);
 	let confirmingRemove = $state(false);
@@ -71,9 +72,28 @@
 		editErrors = {};
 	}
 
+	async function focusEditButton(id: number) {
+		await tick();
+		cardEl?.querySelector<HTMLElement>(`[data-account-id="${id}"] button[aria-label="Edit account"]`)?.focus();
+	}
+
+	async function focusAfterRemove(id: number | undefined) {
+		await tick();
+		if (id !== undefined) {
+			const button = cardEl?.querySelector<HTMLElement>(`[data-account-id="${id}"] button[aria-label="Edit account"]`);
+			if (button) {
+				button.focus();
+				return;
+			}
+		}
+		nameInput?.focus();
+	}
+
 	function cancelEdit() {
+		const id = editingId;
 		editingId = null;
 		editErrors = {};
+		if (id !== null) void focusEditButton(id);
 	}
 
 	function onEditKey(event: KeyboardEvent) {
@@ -89,6 +109,7 @@
 	async function saveEdit() {
 		const account = editing;
 		if (!account) return;
+		let closed = false;
 		await run(async () => {
 			editErrors = {};
 			const result = validateAccountEdit(account, editFields);
@@ -101,9 +122,13 @@
 				await updateAccount(db, account.id, result.values);
 				saved = true;
 			});
-			if (saved) editingId = null;
+			if (saved) {
+				editingId = null;
+				closed = true;
+			}
 			await onchange();
 		});
+		if (closed) await focusEditButton(account.id);
 	}
 
 	function onAddKey(event: KeyboardEvent) {
@@ -146,8 +171,10 @@
 	async function onRemove() {
 		const id = removingId;
 		if (id === null) return;
+		const index = accounts.findIndex((a) => a.id === id);
+		const neighbour = (accounts[index + 1] ?? accounts[index - 1])?.id;
+		let removed = false;
 		await run(async () => {
-			let removed = false;
 			await attempt(async () => {
 				await removeAccount(db, id);
 				removed = true;
@@ -156,10 +183,16 @@
 			confirmingRemove = false;
 			await onchange();
 		});
+		if (removed) {
+			// Let the dialog finish returning focus, then land on a control that still exists.
+			await tick();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			await focusAfterRemove(neighbour);
+		}
 	}
 </script>
 
-<div class="rounded-2xl border border-vault-card-bd bg-vault-card px-6 py-5">
+<div bind:this={cardEl} class="rounded-2xl border border-vault-card-bd bg-vault-card px-6 py-5">
 	<div class="mb-3.5 flex items-center justify-between">
 		<div class="flex items-center gap-2.5">
 			<span class="size-2 rounded-[2px]" style="background: {meta.color};"></span>
@@ -177,7 +210,7 @@
 
 	{#each accounts as account, i (account.id)}
 		{@const debtMeta = isDebt ? debtMetaText(account) : null}
-		<div class="group flex items-center justify-between gap-2 py-2.5 {i > 0 ? 'border-t border-vault-card-bd' : ''}">
+		<div data-account-id={account.id} class="group flex items-center justify-between gap-2 py-2.5 {i > 0 ? 'border-t border-vault-card-bd' : ''}">
 			{#if editingId === account.id}
 				<div class="flex flex-1 flex-wrap items-start gap-2">
 					{#if account.isEmergencyFund}
@@ -199,6 +232,7 @@
 						<TextField
 							size="sm"
 							ariaLabel="Account balance"
+							autofocus={account.isEmergencyFund}
 							prefix="$"
 							inputmode="decimal"
 							bind:value={editFields.balance}
