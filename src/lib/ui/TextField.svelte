@@ -18,6 +18,8 @@
 		size = 'md',
 		id,
 		onkeydown,
+		onblur,
+		onchange,
 		inputRef = $bindable()
 	}: {
 		label?: string;
@@ -30,15 +32,18 @@
 		prefix?: string;
 		suffix?: string;
 		inputmode?: 'text' | 'numeric' | 'decimal';
-		type?: 'text' | 'number';
-		min?: number;
-		max?: number;
+		type?: 'text' | 'number' | 'date';
+		min?: number | string;
+		max?: number | string;
 		step?: number;
 		disabled?: boolean;
 		autofocus?: boolean;
 		size?: 'md' | 'sm';
 		id?: string;
 		onkeydown?: (event: KeyboardEvent) => void;
+		onblur?: (event: FocusEvent) => void;
+		/** The input's `change` event: Enter or blur for text. Number inputs also fire it on each arrow or stepper step, and WebKit date inputs on keystrokes inside a part. */
+		onchange?: (event: Event) => void;
 		inputRef?: HTMLInputElement;
 	} = $props();
 
@@ -61,10 +66,13 @@
 			: 'border-vault-input-bd'} {disabled ? 'opacity-50' : ''}"
 	>
 		{#if prefix}<span class="text-[13px] text-vault-muted">{prefix}</span>{/if}
+		<!-- Not bind:value: on a number input it compares the typed number with this string after every keystroke and
+		     writes the input back, which drops the dot of "6." in WebKit (6.5 became 56). The value stays a string. -->
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			bind:this={inputRef}
-			bind:value={() => value, (v: unknown) => (value = v == null ? '' : String(v))}
+			{value}
+			oninput={(e) => (value = e.currentTarget.value)}
 			id={inputId}
 			{type}
 			{inputmode}
@@ -75,6 +83,8 @@
 			{disabled}
 			{autofocus}
 			{onkeydown}
+			{onblur}
+			{onchange}
 			aria-label={label ? undefined : ariaLabel}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}

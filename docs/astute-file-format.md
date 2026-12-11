@@ -41,7 +41,7 @@ Another program should make the same three checks. Don't write to a file whose `
 - **Money** is integer cents: `150050` is $1,500.50. Money is never stored as REAL.
 - **Percentages** are percent, not fractions. INTEGER percent columns hold whole numbers (`15` is 15%). The REAL columns `expected_return`, `withdrawal_rate` and `interest_rate` are percent too (`7` is 7%, `24.99` is 24.99% APR).
 - **Booleans** are INTEGER `0` or `1`.
-- **Dates** (`expenses.date`, `profile.date_of_birth`) are TEXT `YYYY-MM-DD`.
+- **Dates** (`expenses.date`, `profile.date_of_birth`) are TEXT `YYYY-MM-DD`. Write real calendar dates. Astute treats a birthday that isn't one, such as `1990-02-30`, as not entered, and shows such an expense date as stored.
 - **`created_at` and `updated_at`** are TEXT `YYYY-MM-DD HH:MM:SS` in UTC, SQLite's `CURRENT_TIMESTAMP` format. Astute sets `updated_at` when it changes a row. Nothing in Astute depends on either column.
 - **`document_meta.last_saved_at`** is ISO 8601 in UTC with milliseconds, such as `2026-12-11T18:04:05.123Z`.
 - **`id`** columns are `INTEGER PRIMARY KEY AUTOINCREMENT` (except `document_meta.id`), so an id is never reused.
@@ -62,7 +62,7 @@ One row. The person's details for the retirement and emergency fund figures.
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY | no | — | |
-| `date_of_birth` | TEXT | yes | — | `YYYY-MM-DD`. NULL when not entered. |
+| `date_of_birth` | TEXT | yes | — | `YYYY-MM-DD`. NULL when not entered. Forms accept 1900-01-01 to yesterday. |
 | `retirement_age` | INTEGER | yes | `65` | Age the person plans to retire at. NULL when not entered. Forms accept 1 to 120. |
 | `expected_return` | REAL | yes | `7` | Expected yearly investment return, percent. NULL when not entered. Forms accept 0 to 30. |
 | `withdrawal_rate` | REAL | yes | `4` | Yearly withdrawal rate in retirement, percent. NULL when not entered. Forms accept 0 to 30. |
@@ -268,13 +268,18 @@ Each time Astute opens a file, it repairs two of these, and saves the repair if 
 
 ## Values Astute calculates
 
-These figures are never stored. Another program that shows them has to calculate them the same way (see `src/lib/spending/planMath.ts`).
+These figures are never stored. Another program that shows them has to calculate them the same way (see `src/lib/spending/planMath.ts`, `src/lib/netWorth/netWorthMath.ts`, `src/lib/profile/retirement.ts`, `src/lib/dashboard/dashboardView.ts` and `src/lib/debt/payoff.ts`).
 
 - **Fixed-costs buffer** = the plan's `fixed_costs` items added up × `fixed_costs_misc_percent` ÷ 100, rounded half away from zero to whole cents.
 - **Fixed Costs total** = the `fixed_costs` items + the buffer.
 - **Guilt-Free** = `monthly_income` − all the plan's items − the buffer. It can be negative.
 - **A category's share** = its total ÷ `monthly_income`, as a percent rounded half away from zero to one decimal place. It is 0 when `monthly_income` is 0.
 - **Net worth** = assets + investments + savings − debt.
+- **Emergency fund runway** = the emergency fund account's balance ÷ the current plan's Fixed Costs total (buffer included), in months to one decimal place. There is none when Fixed Costs is 0 or less. The Dashboard shows it in red below half of `emergency_fund_months`.
+- **Age** is whole years from `date_of_birth` to today; a birthday today counts.
+- **Retirement projection.** There is none without a birthday or retirement age, or when `retirement_age` is at or below the age. The monthly rate is (1 + `expected_return` ÷ 100)^(1/12) − 1. Over (`retirement_age` − age) × 12 months, the Investments accounts' balance grows at that rate while the current plan's Investments total plus its `pre_tax_investments` is added each month. The result is rounded half away from zero to whole cents. At a rate of 0 it is the balance plus all the contributions.
+- **Safe monthly withdrawal** = the projection × `withdrawal_rate` ÷ 100 ÷ 12, rounded half away from zero to whole cents. It is 0 when the rate is 0.
+- **Debt Free date.** The debts with a balance above 0, a `minimum_payment` and an `interest_rate` are paid off by the avalanche method (highest APR first) in `src/lib/debt/payoff.ts`, with the current plan's fixed-cost item named "Debt Payments" as the monthly payment. The date is that many months after today, as a month and year. There is none without that item or with no such debts.
 
 ## Reading and writing the file safely
 
