@@ -208,7 +208,7 @@
 			disabled={!editable}
 		/>
 	</div>
-	<div class="mb-[18px] font-serif text-[14px] font-light text-vault-textsub italic">What you're building toward</div>
+	<div class="mb-[18px] font-sans text-[14px] font-light text-vault-textsub italic">What you're building toward</div>
 
 	{#if !editing}
 		{#if hasCategories}

@@ -65,7 +65,7 @@
 <aside class="flex h-screen w-[232px] shrink-0 flex-col border-r border-vault-sidebar-bd bg-vault-sidebar">
 	<div class="border-b border-vault-sidebar-bd px-6 pt-7 pb-5">
 		<a href="/" class="block leading-none">
-			<div class="font-serif text-[22px] leading-none font-normal text-vault-accent italic">Astute</div>
+			<div class="font-sans text-[22px] leading-none font-normal text-vault-accent italic">Astute</div>
 			<div class="mt-[3px] text-[9px] tracking-[0.2em] text-vault-muted">MONEY</div>
 		</a>
 	</div>
