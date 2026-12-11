@@ -41,8 +41,12 @@ export function isYmd(text: string): boolean {
 	return m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
 }
 
-/** Whole years; a birthday today counts as had. Negative if the birthday is after `today`. */
+/**
+ * Whole years, like Carbon's `age`; a birthday today counts as had. For a birthday after `today` it is the negated
+ * whole years until then (truncating toward zero), so a birthday within a year gives 0.
+ */
 export function ageOn(dateOfBirth: Ymd, today: Ymd): number {
+	if (dateOfBirth > today) return -ageOn(today, dateOfBirth) || 0;
 	const b = parts(dateOfBirth);
 	const t = parts(today);
 	const hadBirthday = t.m > b.m || (t.m === b.m && t.d >= b.d);

@@ -95,7 +95,10 @@ describe('retirement projection', () => {
 		expect(assumedRate(7.25)).toBe(7.3);
 		expect(
 			netWorthProjection(profile({ dateOfBirth: '2030-01-01' }), 0, null, '2026-12-11')?.currentAge
-		).toBe(-4);
+		).toBe(-3);
+		const soon = profile({ dateOfBirth: '2027-01-01' });
+		expect(netWorthProjection(soon, 0, null, '2026-12-11')?.currentAge).toBe(0);
+		expect(dashboardProjection(soon, 0, null, '2026-12-11')).toBeNull();
 		expect(percentLabel(7)).toBe('7');
 		expect(percentLabel(7.5)).toBe('7.5');
 		expect(percentLabel(10)).toBe('10');
