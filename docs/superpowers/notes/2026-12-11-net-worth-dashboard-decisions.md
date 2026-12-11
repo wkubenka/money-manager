@@ -23,7 +23,8 @@ Each says what was decided, why, and what it costs if wrong.
 15. [Task 12] Ruling: run step 1's scripted hand test now and leave the author-only checks (real mouse drag of both vision levels, the visual look including the -m-10 hero and DM Sans, the imported-backup copy vs v1.5.2) to the user after the final review — the author must do those by hand and should see the final code — cost if wrong: a finding at that point needs one more fix round.
 16. [Final] Ruling: fix Important #1 without first verifying WebKit's date-input change timing — the Birthday field commits on blur and Enter instead of change, and the Dashboard keeps the retirement editor shown while focus is inside it — committing on blur is correct whether or not WebKit fires change per segment, and the latch stops the editor vanishing as the user tabs from Birthday to Retire Age (the old app, also wire:change, may have had the same flaw) — cost if wrong: a birthday saves one blur later than the old app.
 17. [Final] Ruling: fix Important #2 with one shared account-row mapper that applies the decimal:2 cast to interest_rate (toScale(rate, 2)) for both pages — the old debtPayoff() read the cast value, and the Net Worth page already shows 5.56% — cost if wrong: none; only hand-edited backups carry three decimals.
-18. [Final] Ruling: re-grade Minor #3 ("budget" in a payoff.ts comment) and Minor #4 (intRound shows $Infinity for non-finite input) into the fix wave — #3 breaks a CLAUDE.md rule, #4 is output Review Focus 1 bans — cost if wrong: two one-line changes.
+18. [Final] Ruling: re-grade Minor #3 (the banned word for "plan" in a payoff.ts comment) and Minor #4 (intRound shows $Infinity for non-finite input) into the fix wave — #3 breaks a CLAUDE.md rule, #4 is output Review Focus 1 bans — cost if wrong: two one-line changes.
+19. [Final] Ruling: finding #1 was not fully closed by the first fix pass — the Net Worth card shows the editor only while adjusting || !projection, and a saved birthday (default age 65) creates a projection, so tabbing Birthday → Retire age unmounted the editor there too (the reviewer had called Net Worth safe); and blur commits wrote and published when a user merely tabbed through the Birthday field (or pressed Enter then blurred) — the fix implementer applied the same focus latch on the Net Worth card and made a commit whose draft equals the last saved fields skip the save and clear errors (f7d029a), as the tail of finding #1 rather than a second wave; checked in the running app and by a scoped re-review — cost if wrong: one more small commit and scoped re-review.
 
 ## Differences from the old app worth knowing
 
@@ -53,9 +54,9 @@ Minor findings from the task reviews that were not fixed on this branch, then th
 - [Final] the Net Worth retirement cog stays enabled in read-only mode (the fields it reveals are disabled), unlike the Dashboard's disabled lock toggle.
 - [Final] noted cheap-and-soon by the reviewer: assert golden withdrawalDashboard (Task 6); distinct per-category "New account name" labels and aria-expanded on the cog (Task 9); distinct drag-handle labels (Task 11).
 
-Left for the author after the Task 12 hand test (the scripted hand test passed all nine items; see `.superpowers/sdd/2026-12-11-net-worth-dashboard/task-12-hand-test.md`):
+Left for the author after the Task 12 hand test (the scripted hand test passed all nine items; see `docs/superpowers/notes/2026-12-11-net-worth-dashboard-hand-test.md`):
 
 - Drag both vision levels (categories and visions) with a real mouse; the hand test used synthetic drags.
 - Check the visual look: the `-m-10` edge-to-edge hero, hover and focus reveal, and the DM Sans display type.
 - Compare an imported real backup (a copy, never the real file) side by side with v1.5.2.
-- Type a birthday with real keys (for example 05 15 1990) on both the Net Worth page and the Dashboard, and check that it saves once on Tab or Enter, not per digit, and the Dashboard editor stays until focus leaves it.
+- Type a birthday with real keys (for example 05 15 1990) on both the Net Worth page and the Dashboard, and check that it saves once on Tab or Enter, not per digit, and that the editor stays on both pages until focus leaves it.
