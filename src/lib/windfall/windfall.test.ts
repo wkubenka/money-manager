@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openMigratedDb } from '../testing/migratedDb';
 import type { NodeDbDriver } from '../testing/nodeDriver';
-import { getWindfallSplit, saveWindfallSplit, windfallTotal } from './windfall';
+import { checkWindfallDraft, getWindfallSplit, saveWindfallSplit, windfallTotal } from './windfall';
 
 let db: NodeDbDriver;
 let dispose: () => Promise<void>;
@@ -32,5 +32,32 @@ describe('windfall split', () => {
 	});
 	it('sums the four values', () => {
 		expect(windfallTotal({ savings: 1, investments: 2, guiltFree: 3, debt: 4 })).toBe(10);
+	});
+});
+
+describe('checkWindfallDraft', () => {
+	const draft = (savings: string, investments: string, guiltFree: string, debt: string) => ({ savings, investments, guiltFree, debt });
+
+	it('accepts whole numbers that add up to 100', () => {
+		expect(checkWindfallDraft(draft('25', '55', '10', '10'))).toEqual({
+			ok: true,
+			split: { savings: 25, investments: 55, guiltFree: 10, debt: 10 }
+		});
+	});
+	it('shows the total when whole numbers miss 100', () => {
+		expect(checkWindfallDraft(draft('30', '50', '10', '9'))).toEqual({ ok: false, message: 'Total: 99% — must equal 100%' });
+	});
+	it('asks for every split when a field is blank, even if the rest add up to 100', () => {
+		expect(checkWindfallDraft(draft('', '80', '10', '10'))).toEqual({ ok: false, message: 'Fill in every split.' });
+		expect(checkWindfallDraft(draft('30', '50', '  ', '20'))).toEqual({ ok: false, message: 'Fill in every split.' });
+	});
+	it('asks for whole numbers when a split has a fraction, even if they add up to 100', () => {
+		expect(checkWindfallDraft(draft('30.5', '49.5', '10', '10'))).toEqual({ ok: false, message: 'Use whole numbers from 0 to 100.' });
+	});
+	it('asks for whole numbers from 0 to 100 when a split is out of range', () => {
+		expect(checkWindfallDraft(draft('101', '-1', '0', '0'))).toEqual({ ok: false, message: 'Use whole numbers from 0 to 100.' });
+	});
+	it('asks for whole numbers when a split is not a number', () => {
+		expect(checkWindfallDraft(draft('abc', '50', '25', '25'))).toEqual({ ok: false, message: 'Use whole numbers from 0 to 100.' });
 	});
 });

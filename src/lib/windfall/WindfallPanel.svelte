@@ -9,8 +9,8 @@
 		getWindfallSplit,
 		saveWindfallSplit,
 		WINDFALL_BUCKETS,
-		windfallTotal,
-		type WindfallSplit
+		checkWindfallDraft,
+		type WindfallDraft
 	} from './windfall';
 
 	const session = getSession();
@@ -20,19 +20,9 @@
 
 	let editing = $state(false);
 	let saving = $state(false);
-	let draft = $state<Record<keyof WindfallSplit, string>>({ savings: '', investments: '', guiltFree: '', debt: '' });
+	let draft = $state<WindfallDraft>({ savings: '', investments: '', guiltFree: '', debt: '' });
 
-	const numbers = $derived<WindfallSplit>({
-		savings: Number(draft.savings),
-		investments: Number(draft.investments),
-		guiltFree: Number(draft.guiltFree),
-		debt: Number(draft.debt)
-	});
-	const total = $derived(windfallTotal(numbers));
-	const wholeNumbers = $derived(
-		WINDFALL_BUCKETS.every(({ key }) => draft[key].trim() !== '' && Number.isInteger(numbers[key]) && numbers[key] >= 0 && numbers[key] <= 100)
-	);
-	const valid = $derived(wholeNumbers && total === 100);
+	const check = $derived(checkWindfallDraft(draft));
 
 	function startEditing() {
 		const saved = q.data;
@@ -47,12 +37,13 @@
 	}
 
 	async function save() {
-		if (!valid || saving) return;
+		if (!check.ok || saving) return;
+		const split = check.split;
 		saving = true;
 		try {
 			let saved = false;
 			await attempt(async () => {
-				await saveWindfallSplit(db, numbers);
+				await saveWindfallSplit(db, split);
 				saved = true;
 			});
 			if (saved) {
@@ -75,7 +66,7 @@
 			<IconButton icon="pencil-square" label="Edit windfall plan" onclick={startEditing} disabled={!$editable || !q.data} />
 		{:else}
 			<div class="flex items-center gap-1">
-				<Button variant="primary" size="sm" onclick={save} disabled={!valid || saving || !$editable}>Save</Button>
+				<Button variant="primary" size="sm" onclick={save} disabled={!check.ok || saving || !$editable}>Save</Button>
 				<Button variant="ghost" size="sm" onclick={() => (editing = false)} disabled={saving}>Cancel</Button>
 			</div>
 		{/if}
@@ -111,11 +102,11 @@
 		</div>
 
 		{#if editing}
-			<div class="mt-3 text-center text-xs {valid ? 'text-vault-accent' : 'text-vault-warm'}" aria-live="polite">
-				{#if valid}
+			<div class="mt-3 text-center text-xs {check.ok ? 'text-vault-accent' : 'text-vault-warm'}" aria-live="polite">
+				{#if check.ok}
 					✓ Splits add up to 100%
 				{:else}
-					Total: {total}% — must equal 100%
+					{check.message}
 				{/if}
 			</div>
 		{:else}

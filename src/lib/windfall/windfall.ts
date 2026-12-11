@@ -25,6 +25,25 @@ export function windfallTotal(s: WindfallSplit): number {
 	return s.savings + s.investments + s.guiltFree + s.debt;
 }
 
+export type WindfallDraft = Record<keyof WindfallSplit, string>;
+export type WindfallDraftCheck = { ok: true; split: WindfallSplit } | { ok: false; message: string };
+
+/** The split typed into the editor, or the one thing to fix first: blanks, then whole numbers 0–100, then the total. */
+export function checkWindfallDraft(draft: WindfallDraft): WindfallDraftCheck {
+	if (WINDFALL_BUCKETS.some(({ key }) => draft[key].trim() === '')) return { ok: false, message: 'Fill in every split.' };
+	const split: WindfallSplit = {
+		savings: Number(draft.savings),
+		investments: Number(draft.investments),
+		guiltFree: Number(draft.guiltFree),
+		debt: Number(draft.debt)
+	};
+	const whole = WINDFALL_BUCKETS.every(({ key }) => Number.isInteger(split[key]) && split[key] >= 0 && split[key] <= 100);
+	if (!whole) return { ok: false, message: 'Use whole numbers from 0 to 100.' };
+	const total = windfallTotal(split);
+	if (total !== 100) return { ok: false, message: `Total: ${total}% — must equal 100%` };
+	return { ok: true, split };
+}
+
 interface WindfallRow {
 	savings_percent: number;
 	investments_percent: number;
