@@ -20,6 +20,11 @@ export function formatCents(cents: number, decimals: 0 | 1 | 2 = 0): string {
 	return cents < 0 && r !== 0 ? '-' + out : out;
 }
 
+/** `'$' . format_cents(...)`: a negative prints as `$-500`. */
+export function rawDollars(cents: number, decimals: 0 | 1 | 2 = 0): string {
+	return '$' + formatCents(cents, decimals);
+}
+
 /** Whole dollars, e.g. `$1,234` or `−$1,234` (U+2212). */
 export function formatDollars(cents: number): string {
 	const body = '$' + formatCents(Math.abs(cents));
