@@ -32,6 +32,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - Never open the share path with SQLite. SQLite only opens a local working copy; the file on the share is only copied and atomically published.
 - Features write only through `session.db` (the `DocumentSession`'s database).
 - Read-only mode raises `ReadOnlyError` on any write.
+- `docs/astute-file-format.md` documents the `.astute` file for other programs. A schema change (a new step in `MIGRATIONS`) must update it, including its Version history; `src/lib/document/fileFormat.test.ts` fails until it matches. Also update its prose when the lock, save or open behavior changes.
 
 ## Directory map
 
@@ -47,6 +48,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/windfall/` — the windfall split and its panel
 - `src/routes/` — SvelteKit pages (Spending Plans is ported; the other feature pages are placeholders until ported)
 - `site/` — static marketing site
+- `docs/astute-file-format.md` — the `.astute` file format, for anyone writing another program that reads or writes it
 - `docs/superpowers/` — design specs and plans
 - `scripts/parity/` — PHP scripts that generate golden outputs from the old app's formulas (run with PHP 8.3)
 
