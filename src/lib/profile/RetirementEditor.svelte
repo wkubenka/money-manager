@@ -6,7 +6,7 @@
 	import TextField from '../ui/TextField.svelte';
 	import { birthdayCommitHandlers } from './birthdayCommit';
 	import { saveRetirementSettings, type Profile } from './profile';
-	import { retirementFields, validateRetirement, type RetirementFields } from './profileForm';
+	import { commitAction, retirementFields, validateRetirement, type RetirementFields } from './profileForm';
 
 	let {
 		profile,
@@ -27,11 +27,7 @@
 			: { age: 'Retire Age', rate: 'Return %', withdraw: 'Withdrawal %' }
 	);
 
-	const same = (a: RetirementFields, b: RetirementFields) =>
-		a.dateOfBirth === b.dateOfBirth &&
-		a.retirementAge === b.retirementAge &&
-		a.expectedReturn === b.expectedReturn &&
-		a.withdrawalRate === b.withdrawalRate;
+	const same = (a: RetirementFields, b: RetirementFields) => commitAction(a, b) === 'skip';
 
 	let draft = $state<RetirementFields>(untrack(() => retirementFields(profile)));
 	// What the draft was last filled with: while it still shows that (nothing typed), a changed profile refills it.
@@ -56,6 +52,11 @@
 		if (busy) {
 			// A field committed during a save: save the draft again once this one is done.
 			again = true;
+			return;
+		}
+		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
+		if (same(draft, lastFilled)) {
+			errors = {};
 			return;
 		}
 		busy = true;

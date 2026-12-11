@@ -12,6 +12,16 @@ export interface RetirementFields {
 	withdrawalRate: string;
 }
 
+/** Whether a commit has anything to save: a draft equal to what the editor last held changes nothing. */
+export function commitAction(draft: RetirementFields, saved: RetirementFields): 'save' | 'skip' {
+	return draft.dateOfBirth === saved.dateOfBirth &&
+		draft.retirementAge === saved.retirementAge &&
+		draft.expectedReturn === saved.expectedReturn &&
+		draft.withdrawalRate === saved.withdrawalRate
+		? 'skip'
+		: 'save';
+}
+
 /** As the old `mount()`: a NULL rate pre-fills 0, so the next save writes 0. */
 export function retirementFields(p: Profile): RetirementFields {
 	return {

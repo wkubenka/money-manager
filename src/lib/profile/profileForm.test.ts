@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile } from './profile';
-import { checkEmergencyFundMonths, retirementFields, validateRetirement } from './profileForm';
+import { checkEmergencyFundMonths, commitAction, retirementFields, validateRetirement } from './profileForm';
 
 const TODAY = '2026-12-11';
 const fields = (o = {}) => ({
@@ -99,5 +99,22 @@ describe('emergency fund goal', () => {
 		for (const t of ['2', '0', '25', '', '6.5', 'abc', '-6', '+6']) {
 			expect(checkEmergencyFundMonths(t), t).toBeNull();
 		}
+	});
+});
+
+describe('commitAction', () => {
+	it('skips an unchanged draft', () => {
+		expect(commitAction(fields(), fields())).toBe('skip');
+	});
+
+	it('saves a changed draft, valid or not (validation decides what shows)', () => {
+		expect(commitAction(fields({ dateOfBirth: '1990-05-15' }), fields())).toBe('save');
+		expect(commitAction(fields({ retirementAge: '' }), fields())).toBe('save');
+	});
+
+	it('a field reverted to its saved value is unchanged again', () => {
+		const saved = fields();
+		expect(commitAction(fields({ withdrawalRate: '5' }), saved)).toBe('save');
+		expect(commitAction(fields({ withdrawalRate: '4' }), saved)).toBe('skip');
 	});
 });

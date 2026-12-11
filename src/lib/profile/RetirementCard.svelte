@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { rawDollars } from '../format/money';
+	import { focusLeft, shown } from '../ui/focusLatch';
 	import IconButton from '../ui/IconButton.svelte';
 	import RetirementEditor from './RetirementEditor.svelte';
 	import type { Profile } from './profile';
@@ -16,6 +17,8 @@
 	} = $props();
 
 	let adjusting = $state(false);
+	let focusInEditor = $state(false);
+	let editorBox = $state<HTMLElement>();
 	const rows = $derived(
 		projection
 			? [
@@ -74,7 +77,16 @@
 		<p class="mt-3 text-[13px] text-vault-textsub">Set your birthday and retirement age to see a projection.</p>
 	{/if}
 
-	{#if adjusting || !projection}
-		<RetirementEditor {profile} labels="netWorth" {onsaved} />
+	{#if shown(adjusting || !projection, focusInEditor)}
+		<!-- The latch keeps the editor up while focus is in it, even after a save creates the projection. -->
+		<div
+			bind:this={editorBox}
+			onfocusin={() => (focusInEditor = true)}
+			onfocusout={(e) => {
+				if (editorBox && focusLeft(e.relatedTarget as Node | null, editorBox)) focusInEditor = false;
+			}}
+		>
+			<RetirementEditor {profile} labels="netWorth" {onsaved} />
+		</div>
 	{/if}
 </div>
