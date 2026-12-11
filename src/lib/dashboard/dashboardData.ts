@@ -1,7 +1,6 @@
 import type { Db } from '../db/types';
 import { monthBounds, type Ymd } from '../format/dates';
-import type { Account } from '../netWorth/accounts';
-import type { AccountCategory } from '../netWorth/accountCategory';
+import { toAccount, type Account, type AccountRow } from '../netWorth/accounts';
 import { getProfile, type Profile } from '../profile/profile';
 import type { SpendingCategory } from '../spending/category';
 import { listPlans, type Plan } from '../spending/plans';
@@ -28,32 +27,12 @@ export interface DashboardData {
 	recentExpenses: RecentExpense[];
 }
 
-interface AccountRow {
-	id: number;
-	category: AccountCategory;
-	name: string;
-	balance: number;
-	sort_order: number;
-	is_emergency_fund: number;
-	minimum_payment: number | null;
-	interest_rate: number | null;
-}
-
 export async function loadDashboard(db: Db, today: Ymd): Promise<DashboardData> {
 	const accountRows = await db.select<AccountRow>(
 		`SELECT id, category, name, balance, sort_order, is_emergency_fund, minimum_payment, interest_rate
 		FROM net_worth_accounts ORDER BY id`
 	);
-	const accounts: Account[] = accountRows.map((row) => ({
-		id: row.id,
-		category: row.category,
-		name: row.name,
-		balance: row.balance,
-		sortOrder: row.sort_order,
-		isEmergencyFund: row.is_emergency_fund === 1,
-		minimumPayment: row.minimum_payment,
-		interestRate: row.interest_rate
-	}));
+	const accounts: Account[] = accountRows.map(toAccount);
 
 	const profile = await getProfile(db);
 	const plans = await listPlans(db);

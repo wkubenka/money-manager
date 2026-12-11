@@ -1,4 +1,5 @@
 import type { Db } from '../db/types';
+import { toScale } from '../format/phpMath';
 import type { AccountCategory } from './accountCategory';
 
 export interface Account {
@@ -38,7 +39,7 @@ export class AccountRuleError extends Error {
 const ACCOUNT_GONE = "This account isn't in this file any more.";
 const EMERGENCY_FUND_KEPT = "The emergency fund can't be removed.";
 
-interface AccountRow {
+export interface AccountRow {
 	id: number;
 	category: AccountCategory;
 	name: string;
@@ -49,7 +50,8 @@ interface AccountRow {
 	interest_rate: number | null;
 }
 
-function toAccount(row: AccountRow): Account {
+/** The shared row mapper. The rate reads back at two decimals, like the old app's `decimal:2` cast. */
+export function toAccount(row: AccountRow): Account {
 	return {
 		id: row.id,
 		category: row.category,
@@ -58,7 +60,7 @@ function toAccount(row: AccountRow): Account {
 		sortOrder: row.sort_order,
 		isEmergencyFund: row.is_emergency_fund === 1,
 		minimumPayment: row.minimum_payment,
-		interestRate: row.interest_rate
+		interestRate: row.interest_rate === null ? null : Number(toScale(row.interest_rate, 2))
 	};
 }
 

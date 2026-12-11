@@ -103,7 +103,7 @@ export function calculatePayoff(
 			}
 		}
 
-		// Step 3: Calculate surplus (total budget minus sum of active minimums)
+		// Step 3: Calculate surplus (total monthly payment minus the active minimums)
 		let activeMinimums = 0;
 		for (const debt of working) {
 			if (debt.balance <= 0) {

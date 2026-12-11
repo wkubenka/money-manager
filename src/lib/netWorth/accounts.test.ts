@@ -148,3 +148,11 @@ describe('net worth account data access', () => {
 		expect(await find(odd.id)).toMatchObject({ name: 'Odd', balance: -100 });
 	});
 });
+
+describe('interest rate precision', () => {
+	it('loads a stored three-decimal rate rounded to two, like the decimal:2 cast', async () => {
+		const id = await addAccount(db, fresh({ category: 'debt', name: 'Card', minimumPayment: 2500, interestRate: 5 }));
+		await db.execute('UPDATE net_worth_accounts SET interest_rate = 5.555 WHERE id = ?', [id]);
+		expect((await find(id))?.interestRate).toBe(5.56);
+	});
+});

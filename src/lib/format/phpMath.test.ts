@@ -17,6 +17,11 @@ describe('phpMath', () => {
 		expect(intRound(2.5)).toBe(3);
 		expect(intRound(-2.5)).toBe(-3);
 	});
+	it('intRound gives 0 for a non-finite value like the (int) cast', () => {
+		expect(intRound(Infinity)).toBe(0);
+		expect(intRound(-Infinity)).toBe(0);
+		expect(intRound(NaN)).toBe(0);
+	});
 	it('intRound truncates huge values like the (int) cast', () => {
 		expect(intRound(1045148452160260.9)).toBe(1045148452160260);
 		expect(intRound(-1045148452160260.9)).toBe(-1045148452160260);

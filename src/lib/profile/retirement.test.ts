@@ -46,6 +46,15 @@ describe('retirement projection', () => {
 		items: [{ id: 1, category: 'investments', name: 'Stocks', amount: 50000, sortOrder: 0 }]
 	} as Plan;
 
+	it('an absurd imported retirement age projects $0, never Infinity', () => {
+		const absurd = profile({ retirementAge: 5000, expectedReturn: 30 }); // the pot overflows to Infinity
+		expect(netWorthProjection(absurd, 5000000, plan, '2026-12-11')).toMatchObject({
+			projectedCents: 0,
+			safeMonthlyCents: 0
+		});
+		expect(dashboardProjection(absurd, 5000000, plan, '2026-12-11')).toMatchObject({ projectedCents: 0 });
+	});
+
 	it('shows the reference projection on both pages', () => {
 		expect(netWorthProjection(profile(), 5000000, plan, '2026-12-11')).toEqual({
 			currentAge: 30,

@@ -47,10 +47,11 @@ export function phpRound(value: number, places = 0): number {
 }
 
 /**
- * PHP `(int) round($value)`; never returns -0. The cast truncates, which matters for huge values that `round`
+ * PHP `(int) round($value)`; never returns -0, and gives 0 for a non-finite value. The cast truncates, which matters for huge values that `round`
  * returns unrounded (1e15 and up after scaling).
  */
 export function intRound(value: number): number {
+	if (!Number.isFinite(value)) return 0; // PHP's (int) of INF or NAN is 0
 	const r = Math.trunc(phpRound(value));
 	return r === 0 ? 0 : r;
 }

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { calculatePayoff } from '../debt/payoff';
 import { addAccount } from '../netWorth/accounts';
-import { createPlan, makeCurrent, type PlanDetails } from '../spending/plans';
+import { addItem, createPlan, makeCurrent, type PlanDetails } from '../spending/plans';
 import { openMigratedDb } from '../testing/migratedDb';
 import type { NodeDbDriver } from '../testing/nodeDriver';
 import { loadDashboard } from './dashboardData';
+import { debtFreeView } from './dashboardView';
 
 let db: NodeDbDriver;
 let dispose: () => Promise<void>;
@@ -108,5 +110,36 @@ describe('loadDashboard', () => {
 		expect(data.recentExpenses).toEqual([]);
 		expect(data.monthTotals).toEqual({});
 		expect(data.uncategorizedCount).toBe(0);
+	});
+
+	it('rounds a three-decimal APR to two decimals, and the Debt Free card follows (old decimal:2 cast)', async () => {
+		const a = await addAccount(db, {
+			category: 'debt', name: 'A', balance: 951000, minimumPayment: 2500, interestRate: 5
+		});
+		await addAccount(db, { category: 'debt', name: 'B', balance: 250000, minimumPayment: 2500, interestRate: 5.56 });
+		await db.execute('UPDATE net_worth_accounts SET interest_rate = 5.555 WHERE id = ?', [a]);
+		const planId = await createPlan(db, details('P'), false);
+		await makeCurrent(db, planId);
+		await addItem(db, planId, 'fixed_costs', 'Debt Payments', 7500);
+
+		const data = await loadDashboard(db, '2026-12-11');
+		expect(data.accounts.find((x) => x.id === a)?.interestRate).toBe(5.56);
+
+		const expected = calculatePayoff(
+			[
+				{ balance: 951000, interestRate: 5.56, minimumPayment: 2500 },
+				{ balance: 250000, interestRate: 5.56, minimumPayment: 2500 }
+			],
+			7500
+		);
+		expect(expected?.monthsToPayoff).toBe(295);
+		const view = debtFreeView(data.accounts, data.currentPlan, '2026-12-11');
+		const reference = debtFreeView(
+			data.accounts.map((x) => ({ ...x, interestRate: 5.56 })),
+			data.currentPlan,
+			'2026-12-11'
+		);
+		expect(view).toEqual(reference);
+		expect(view).toMatchObject({ kind: 'payoff' });
 	});
 });
