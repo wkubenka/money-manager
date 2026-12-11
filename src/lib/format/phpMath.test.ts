@@ -17,6 +17,10 @@ describe('phpMath', () => {
 		expect(intRound(2.5)).toBe(3);
 		expect(intRound(-2.5)).toBe(-3);
 	});
+	it('intRound truncates huge values like the (int) cast', () => {
+		expect(intRound(1045148452160260.9)).toBe(1045148452160260);
+		expect(intRound(-1045148452160260.9)).toBe(-1045148452160260);
+	});
 	it.each([
 		['24.99', 2, '24.99'],
 		['6.5', 2, '6.50'],

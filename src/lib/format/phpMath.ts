@@ -46,9 +46,12 @@ export function phpRound(value: number, places = 0): number {
 	return places > 0 ? tmp / f1 : tmp * f1;
 }
 
-/** PHP `(int) round($value)`; never returns -0. */
+/**
+ * PHP `(int) round($value)`; never returns -0. The cast truncates, which matters for huge values that `round`
+ * returns unrounded (1e15 and up after scaling).
+ */
 export function intRound(value: number): number {
-	const r = phpRound(value);
+	const r = Math.trunc(phpRound(value));
 	return r === 0 ? 0 : r;
 }
 

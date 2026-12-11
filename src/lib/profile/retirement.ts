@@ -19,9 +19,6 @@ export function monthlyContribution(plan: Plan | null): number {
 	return plan ? categoryTotal(plan, 'investments') + plan.preTaxInvestments : 0;
 }
 
-/** PHP `(int) round($x)`: huge floats come back from `round` unrounded, and the cast then truncates them. */
-const castRound = (x: number): number => Math.trunc(intRound(x));
-
 /** The reference projection, with its float operation order kept as written. */
 export function projectRetirement(i: {
 	investedCents: number;
@@ -32,7 +29,7 @@ export function projectRetirement(i: {
 	const monthlyRate = Math.pow(1 + i.expectedReturn / 100, 1 / 12) - 1;
 	if (monthlyRate > 0) {
 		const growthFactor = Math.pow(1 + monthlyRate, i.months);
-		return castRound(
+		return intRound(
 			i.investedCents * growthFactor + (i.monthlyContributionCents * (growthFactor - 1)) / monthlyRate
 		);
 	}
@@ -41,7 +38,7 @@ export function projectRetirement(i: {
 
 /** What the projected pot pays each month; 0 when the withdrawal rate is 0. */
 export function safeMonthlyCents(projectedCents: number, withdrawalRate: number): number {
-	return withdrawalRate ? castRound((projectedCents * (withdrawalRate / 100)) / 12) : 0;
+	return withdrawalRate ? intRound((projectedCents * (withdrawalRate / 100)) / 12) : 0;
 }
 
 export interface NetWorthProjection {
