@@ -38,6 +38,13 @@ Each says what was decided, why, and what it costs if wrong.
 8. **Birthdays before 1900 are refused** with `Enter a date in 1900 or later.` The old app only required a date before today. WebKit's date control holds years like `0019` while you type the year, and a blur then (Cmd-Tab, or a click away) would have saved it, so the floor closes that whatever the event timing. Added after the final PR review.
 9. **Dates that aren't real calendar dates.** Backup import now refuses them (`1990-02-30`, `2026-13-01`), as the old importer's `date_format:Y-m-d` rule did; plan 1's schema only checked the shape. A file written by hand or by another program can still hold one: a birthday like that loads as no birthday, and an expense date like that shows as stored in Recent Expenses instead of crashing the Dashboard. Added after the final PR review.
 
+## Fixed after the second PR review
+
+- **Decimal rates couldn't be typed.** `TextField` (from plan 1, 6aa755a) used a two-way binding that, on a number input, compares the typed number with the stored string after every keystroke and writes the input back. WebKit reports `6.` as `6`, so the dot vanished: `6.5` became `56`, and `1.2` became `21`, which passes the 0–30 check and saved. It now sets `value` and reads `oninput`, still as a string. Only the step-0.1 Return % and Withdraw % fields were hit. The Vitest suite runs without a browser and can't see this, so it was checked in an offscreen WKWebView with the real compiled `TextField`, typing key by key: `6.5`, `3.5`, `0.5`, `1.2` and `12.75` now type through, and whole numbers and text are unchanged.
+- **The retirement editor stays up while it shows an error.** After a save the editor is held only by focus. Leaving a bad value used to take the editor, the message and the typed value away, with nothing saved. `shown()` now also takes whether the editor shows errors, which the editor reports in the same tick it sets them (checked in WKWebView: a bad value keeps it up, a fixed one lets it go).
+- **An expense category the app doesn't know** (a file written elsewhere) gives its Recent Expenses avatar no color instead of breaking the Dashboard.
+- `docs/astute-file-format.md` now lists the runway, age, retirement projection, safe withdrawal and Debt Free date under "Values Astute calculates", and gives the birthday's form range.
+
 ## Deferred follow-ups
 
 Minor findings from the task reviews that were not fixed on this branch, then the checks the hand test left for the author.
@@ -58,9 +65,12 @@ Minor findings from the task reviews that were not fixed on this branch, then th
 - [Final] the Net Worth retirement cog stays enabled in read-only mode (the fields it reveals are disabled), unlike the Dashboard's disabled lock toggle.
 - [Final] noted cheap-and-soon by the reviewer: assert golden withdrawalDashboard (Task 6); distinct per-category "New account name" labels and aria-expanded on the cog (Task 9); distinct drag-handle labels (Task 11).
 
+- [PR review] filed as issues: #12 (headings for VoiceOver), #13 (test the editors' save ordering), #14 (the Dashboard's retirement prompt), #15 (per-field refill of the retirement draft after a reload), #16 (a half-cleared birthday erases the stored one), #17 (visions under a missing category can't be reordered).
+
 Left for the author after the Task 12 hand test (the scripted hand test passed all nine items; see `docs/superpowers/notes/2026-12-11-net-worth-dashboard-hand-test.md`):
 
 - Drag both vision levels (categories and visions) with a real mouse; the hand test used synthetic drags.
 - Check the visual look: the `-m-10` edge-to-edge hero, hover and focus reveal, and the DM Sans display type.
 - Compare an imported real backup (a copy, never the real file) side by side with v1.5.2.
 - Type a birthday with real keys (for example 05 15 1990) on both the Net Worth page and the Dashboard, and check that it saves once on Tab or Enter, not per digit, and that the editor stays on both pages until focus leaves it.
+- Type a decimal rate with real keys (for example 6.5 in Return % and 3.5 in Withdraw %) on both pages, and check that it shows and saves as typed.

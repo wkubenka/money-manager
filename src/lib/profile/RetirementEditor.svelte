@@ -11,11 +11,14 @@
 	let {
 		profile,
 		labels,
-		onsaved
+		onsaved,
+		invalid = $bindable(false)
 	}: {
 		profile: Profile;
 		labels: 'netWorth' | 'dashboard';
 		onsaved: () => void | Promise<void>;
+		/** True while a field shows an error. The cards keep the editor up meanwhile. */
+		invalid?: boolean;
 	} = $props();
 
 	const session = getSession();
@@ -33,6 +36,11 @@
 	// What the draft was last filled with: while it still shows that (nothing typed), a changed profile refills it.
 	let lastFilled: RetirementFields = untrack(() => retirementFields(profile));
 	let errors = $state<Partial<Record<keyof RetirementFields, string>>>({});
+	// Set with the errors, not in an effect: the card decides whether to keep the editor in the same flush as the blur.
+	function showErrors(next: Partial<Record<keyof RetirementFields, string>>) {
+		errors = next;
+		invalid = Object.keys(next).length > 0;
+	}
 	let busy = false;
 	let again = false;
 	const today = localToday();
@@ -56,7 +64,7 @@
 		}
 		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
 		if (same(draft, lastFilled)) {
-			errors = {};
+			showErrors({});
 			return;
 		}
 		busy = true;
@@ -64,7 +72,7 @@
 		try {
 			const submitted = { ...draft };
 			const result = validateRetirement(submitted, today);
-			errors = result.ok ? {} : result.errors;
+			showErrors(result.ok ? {} : result.errors);
 			if (!result.ok) return;
 			let saved = false;
 			await attempt(async () => {

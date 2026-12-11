@@ -18,6 +18,7 @@
 
 	let adjusting = $state(false);
 	let focusInEditor = $state(false);
+	let editorInvalid = $state(false);
 	let editorBox = $state<HTMLElement>();
 	const rows = $derived(
 		projection
@@ -77,8 +78,8 @@
 		<p class="mt-3 text-[13px] text-vault-textsub">Set your birthday and retirement age to see a projection.</p>
 	{/if}
 
-	{#if shown(adjusting || !projection, focusInEditor)}
-		<!-- The latch keeps the editor up while focus is in it, even after a save creates the projection. -->
+	{#if shown(adjusting || !projection, focusInEditor, editorInvalid)}
+		<!-- The latch keeps the editor up while focus is in it, even after a save creates the projection. It also stays while a field shows an error. -->
 		<div
 			bind:this={editorBox}
 			onfocusin={() => (focusInEditor = true)}
@@ -86,7 +87,7 @@
 				if (editorBox && focusLeft(e.relatedTarget as Node | null, editorBox)) focusInEditor = false;
 			}}
 		>
-			<RetirementEditor {profile} labels="netWorth" {onsaved} />
+			<RetirementEditor {profile} labels="netWorth" {onsaved} bind:invalid={editorInvalid} />
 		</div>
 	{/if}
 </div>

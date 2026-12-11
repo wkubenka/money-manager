@@ -66,10 +66,13 @@
 			: 'border-vault-input-bd'} {disabled ? 'opacity-50' : ''}"
 	>
 		{#if prefix}<span class="text-[13px] text-vault-muted">{prefix}</span>{/if}
+		<!-- Not bind:value: on a number input it compares the typed number with this string after every keystroke and
+		     writes the input back, which drops the dot of "6." in WebKit (6.5 became 56). The value stays a string. -->
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			bind:this={inputRef}
-			bind:value={() => value, (v: unknown) => (value = v == null ? '' : String(v))}
+			{value}
+			oninput={(e) => (value = e.currentTarget.value)}
 			id={inputId}
 			{type}
 			{inputmode}

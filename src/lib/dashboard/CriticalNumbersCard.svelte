@@ -29,6 +29,7 @@
 	} = $props();
 
 	let focusInEditor = $state(false);
+	let editorInvalid = $state(false);
 	let editorBox = $state<HTMLElement>();
 
 	const db = getSession().pinnedDb();
@@ -228,8 +229,8 @@
 		{/if}
 	</div>
 
-	{#if shown(retirement.editorVisible, focusInEditor)}
-		<!-- The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. -->
+	{#if shown(retirement.editorVisible, focusInEditor, editorInvalid)}
+		<!-- The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. It also stays while a field shows an error. -->
 		<div
 			bind:this={editorBox}
 			onfocusin={() => (focusInEditor = true)}
@@ -237,7 +238,7 @@
 				if (editorBox && focusLeft(e.relatedTarget as Node | null, editorBox)) focusInEditor = false;
 			}}
 		>
-			<RetirementEditor {profile} labels="dashboard" {onsaved} />
+			<RetirementEditor {profile} labels="dashboard" {onsaved} bind:invalid={editorInvalid} />
 		</div>
 	{/if}
 </div>

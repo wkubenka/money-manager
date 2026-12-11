@@ -455,6 +455,13 @@ describe('recent expenses (test 42 and 43)', () => {
 		expect(rows[2].color).toBe('#9aad9e');
 	});
 
+	it('an expense category the app does not know, from a file written elsewhere, gets no color instead of a crash', () => {
+		const rows = recentExpenseRows([
+			{ id: 1, merchant: 'Shop', amount: 100, category: 'groceries' as never, date: '2026-12-03' }
+		]);
+		expect(rows[0]).toMatchObject({ initial: 'S', merchant: 'Shop', color: null });
+	});
+
 	it('takes the first code point, not the first UTF-16 unit', () => {
 		const rows = recentExpenseRows([
 			{ id: 1, merchant: '😀 Joy', amount: 1, category: null, date: '2026-12-03' }

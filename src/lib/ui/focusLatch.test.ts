@@ -5,9 +5,13 @@ const container = (inside: object[]) => ({ contains: (n: unknown) => inside.incl
 
 describe('focusLatch', () => {
 	it('stays shown while the rule says so or focus is inside', () => {
-		expect(shown(true, false)).toBe(true);
-		expect(shown(false, true)).toBe(true);
-		expect(shown(false, false)).toBe(false);
+		expect(shown(true, false, false)).toBe(true);
+		expect(shown(false, true, false)).toBe(true);
+		expect(shown(false, false, false)).toBe(false);
+	});
+
+	it('stays shown after focus leaves while it shows an error, so the message and the typed value stay', () => {
+		expect(shown(false, false, true)).toBe(true);
 	});
 
 	it('focus has left when the next target is outside, or there is none', () => {

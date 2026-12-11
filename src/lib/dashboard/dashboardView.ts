@@ -178,6 +178,7 @@ export function recentExpenseRows(expenses: RecentExpense[]): {
 		merchant: e.merchant,
 		dateText: monthDayLabel(e.date),
 		amountText: rawDollars(e.amount, 2),
-		color: e.category ? CATEGORY[e.category].color : null
+		// A file written elsewhere can hold a category the app doesn't know: no color rather than a broken Dashboard.
+		color: e.category ? (CATEGORY[e.category]?.color ?? null) : null
 	}));
 }
