@@ -47,7 +47,7 @@ interface OpenRequest extends OpenOptions {
 }
 
 /** Leftover share temps older than this come from dropped connections, not a publish in progress. */
-const STALE_TEMP_MS = 5 * 60_000;
+export const STALE_TEMP_MS = 5 * 60_000;
 
 const noop = () => {};
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
