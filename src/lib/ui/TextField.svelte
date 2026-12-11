@@ -18,6 +18,7 @@
 		size = 'md',
 		id,
 		onkeydown,
+		onchange,
 		inputRef = $bindable()
 	}: {
 		label?: string;
@@ -30,15 +31,17 @@
 		prefix?: string;
 		suffix?: string;
 		inputmode?: 'text' | 'numeric' | 'decimal';
-		type?: 'text' | 'number';
-		min?: number;
-		max?: number;
+		type?: 'text' | 'number' | 'date';
+		min?: number | string;
+		max?: number | string;
 		step?: number;
 		disabled?: boolean;
 		autofocus?: boolean;
 		size?: 'md' | 'sm';
 		id?: string;
 		onkeydown?: (event: KeyboardEvent) => void;
+		/** Fires when the value is committed: Enter or blur. */
+		onchange?: (event: Event) => void;
 		inputRef?: HTMLInputElement;
 	} = $props();
 
@@ -75,6 +78,7 @@
 			{disabled}
 			{autofocus}
 			{onkeydown}
+			{onchange}
 			aria-label={label ? undefined : ariaLabel}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}

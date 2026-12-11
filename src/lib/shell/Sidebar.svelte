@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { localEdits } from '../app/localEdits';
 	import { getSession } from '../app/sessionContext';
 	import { DocumentChangedError } from '../document/errors';
 	import type { OpenView } from '../document/sessionTypes';
@@ -11,10 +12,12 @@
 
 	let hasDebt = $state(false);
 
-	// Re-runs when the data reloads (`version`) and when a different file opens (`targetPath`).
+	// Re-runs when the data reloads (`version`), when a different file opens (`targetPath`) and after local edits.
 	$effect(() => {
 		void view.version;
 		void view.targetPath;
+		// Also after this window's own account adds and removes.
+		void $localEdits;
 		let live = true;
 		session.db
 			.select("SELECT EXISTS(SELECT 1 FROM net_worth_accounts WHERE category = 'debt') AS has_debt")
