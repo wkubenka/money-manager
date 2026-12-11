@@ -59,6 +59,13 @@ describe('profile', () => {
 		expect((await getProfile(db)).emergencyFundMonths).toBe(9);
 	});
 
+	it('a stored birthday that is not a real date loads as no birthday', async () => {
+		for (const bad of ['1990-02-30', '1990-13-01', 'soon']) {
+			await db.execute('UPDATE profile SET date_of_birth = ?', [bad]);
+			expect((await getProfile(db)).dateOfBirth).toBeNull();
+		}
+	});
+
 	it('creates the row when the file has none', async () => {
 		await db.execute('DELETE FROM profile');
 		expect(await getProfile(db)).toEqual(DEFAULTS);

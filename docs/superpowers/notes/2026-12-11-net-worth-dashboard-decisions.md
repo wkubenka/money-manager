@@ -33,9 +33,10 @@ Each says what was decided, why, and what it costs if wrong.
 3. **JavaScriptCore's `Math.pow`** differs from V8's in the last bit. Under JSC, 37 of the 302 projection goldens differ, all above $1B, and the worst is 18 cents. The app runs in WKWebView (JSC) and the tests run in V8. This was accepted (decision 11).
 4. **`TOO_LARGE`.** Amounts like `1e400` now show `That amount is too large.` from the shared helpers in `src/lib/forms/fields.ts`. This also changes the Spending Plans form from plan 1 (decision 7).
 5. **The display font.** At the author's request, Fraunces was replaced by DM Sans for all display type: headings, hero numbers, plan names, and the Astute wordmark. This also changes plan 1's pages. Commit 45a10b1.
-
 6. **Visions can't be dragged between categories**, as in the old app: each vision list sorts on its own, and a vision's category is set only when it's added. Moving between categories is GitHub issue #10.
 7. **The Birthday field stays a native date input**, as in the old app. In WebKit it splits into month, day and year parts you tab between. A plain typed `MM/DD/YYYY` field was tried after the hand test (d1e3f31) and reverted at the author's request, because it was more annoying to use.
+8. **Birthdays before 1900 are refused** with `Enter a date in 1900 or later.` The old app only required a date before today. WebKit's date control holds years like `0019` while you type the year, and a blur then (Cmd-Tab, or a click away) would have saved it, so the floor closes that whatever the event timing. Added after the final PR review.
+9. **Dates that aren't real calendar dates.** Backup import now refuses them (`1990-02-30`, `2026-13-01`), as the old importer's `date_format:Y-m-d` rule did; plan 1's schema only checked the shape. A file written by hand or by another program can still hold one: a birthday like that loads as no birthday, and an expense date like that shows as stored in Recent Expenses instead of crashing the Dashboard. Added after the final PR review.
 
 ## Deferred follow-ups
 

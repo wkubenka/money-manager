@@ -41,7 +41,7 @@ Another program should make the same three checks. Don't write to a file whose `
 - **Money** is integer cents: `150050` is $1,500.50. Money is never stored as REAL.
 - **Percentages** are percent, not fractions. INTEGER percent columns hold whole numbers (`15` is 15%). The REAL columns `expected_return`, `withdrawal_rate` and `interest_rate` are percent too (`7` is 7%, `24.99` is 24.99% APR).
 - **Booleans** are INTEGER `0` or `1`.
-- **Dates** (`expenses.date`, `profile.date_of_birth`) are TEXT `YYYY-MM-DD`.
+- **Dates** (`expenses.date`, `profile.date_of_birth`) are TEXT `YYYY-MM-DD`. Write real calendar dates. Astute treats a birthday that isn't one, such as `1990-02-30`, as not entered, and shows such an expense date as stored.
 - **`created_at` and `updated_at`** are TEXT `YYYY-MM-DD HH:MM:SS` in UTC, SQLite's `CURRENT_TIMESTAMP` format. Astute sets `updated_at` when it changes a row. Nothing in Astute depends on either column.
 - **`document_meta.last_saved_at`** is ISO 8601 in UTC with milliseconds, such as `2026-12-11T18:04:05.123Z`.
 - **`id`** columns are `INTEGER PRIMARY KEY AUTOINCREMENT` (except `document_meta.id`), so an id is never reused.

@@ -42,7 +42,7 @@
 		id?: string;
 		onkeydown?: (event: KeyboardEvent) => void;
 		onblur?: (event: FocusEvent) => void;
-		/** Fires when the value is committed: Enter or blur. */
+		/** The input's `change` event: Enter or blur for text. Number inputs also fire it on each arrow or stepper step, and WebKit date inputs on keystrokes inside a part. */
 		onchange?: (event: Event) => void;
 		inputRef?: HTMLInputElement;
 	} = $props();

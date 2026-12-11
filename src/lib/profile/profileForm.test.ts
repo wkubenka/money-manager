@@ -42,6 +42,14 @@ describe('retirement settings form', () => {
 		});
 	});
 
+	it('a birthday before 1900 is refused, so a half-typed year like 0019 never saves', () => {
+		for (const d of ['0001-05-15', '0019-05-15', '0199-05-15', '1899-12-31']) {
+			const r = validateRetirement(fields({ dateOfBirth: d }), TODAY);
+			expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a date in 1900 or later.' } });
+		}
+		expect(validateRetirement(fields({ dateOfBirth: '1900-01-01' }), TODAY).ok).toBe(true);
+	});
+
 	it('a birthday today or later is refused', () => {
 		for (const d of [TODAY, '2027-01-01', 'nonsense']) {
 			const r = validateRetirement(fields({ dateOfBirth: d }), TODAY);

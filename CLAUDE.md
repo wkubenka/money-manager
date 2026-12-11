@@ -30,7 +30,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 ## Document model rules
 
 - Never open the share path with SQLite. SQLite only opens a local working copy; the file on the share is only copied and atomically published.
-- Features write only through `session.db` (the `DocumentSession`'s database).
+- Features write only through the `DocumentSession`'s database. Pages and components take `session.pinnedDb()` once at init; it refuses any call made after another file opens or the file closes. `session.db` is the older per-call handle, still used by a few read-only callers (Sidebar, the file settings page).
 - Read-only mode raises `ReadOnlyError` on any write.
 - `docs/astute-file-format.md` documents the `.astute` file for other programs. A schema change (a new step in `MIGRATIONS`) must update its new-file script, tables and Version history; `src/lib/document/fileFormat.test.ts` checks those, plus the quick reference's timings and limits, against the code. It doesn't check the prose: update the meanings, rules and the lock, save and open protocol by hand when they change.
 

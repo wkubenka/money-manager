@@ -33,6 +33,8 @@ export function retirementFields(p: Profile): RetirementFields {
 }
 
 const BIRTHDAY = 'Enter a date before today.';
+/** WebKit's date control holds years like 0019 while the year is typed; a blur then must not save one. */
+const BIRTHDAY_EARLY = 'Enter a date in 1900 or later.';
 const AGE = 'Use a whole number from 1 to 120.';
 const RATE = 'Use a number from 0 to 30.';
 
@@ -53,8 +55,9 @@ export function validateRetirement(
 	const birthday = f.dateOfBirth.trim();
 	let dateOfBirth: Ymd | null = null;
 	if (birthday !== '') {
-		if (isYmd(birthday) && birthday < today) dateOfBirth = birthday;
-		else errors.dateOfBirth = BIRTHDAY;
+		if (!isYmd(birthday) || birthday >= today) errors.dateOfBirth = BIRTHDAY;
+		else if (birthday < '1900-01-01') errors.dateOfBirth = BIRTHDAY_EARLY;
+		else dateOfBirth = birthday;
 	}
 
 	const ageText = f.retirementAge.trim();

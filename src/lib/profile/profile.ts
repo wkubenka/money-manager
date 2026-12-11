@@ -1,5 +1,5 @@
 import type { Db } from '../db/types';
-import type { Ymd } from '../format/dates';
+import { isYmd, type Ymd } from '../format/dates';
 import { toScale } from '../format/phpMath';
 
 export interface Profile {
@@ -42,7 +42,8 @@ export async function getProfile(db: Db): Promise<Profile> {
 	const row = rows[0];
 	if (!row) return { ...DEFAULTS };
 	return {
-		dateOfBirth: row.date_of_birth,
+		// A file written by hand or by another program can hold a birthday that isn't a real date.
+		dateOfBirth: row.date_of_birth !== null && isYmd(row.date_of_birth) ? row.date_of_birth : null,
 		retirementAge: row.retirement_age,
 		expectedReturn: row.expected_return,
 		withdrawalRate: row.withdrawal_rate,

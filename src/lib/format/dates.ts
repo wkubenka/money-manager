@@ -64,6 +64,7 @@ export function monthName(today: Ymd): string {
 
 /** e.g. `Dec 3`. */
 export function monthDayLabel(date: Ymd): string {
+	if (!isYmd(date)) return date;
 	const { m, d } = parts(date);
 	return `${MONTHS[m - 1].slice(0, 3)} ${d}`;
 }
