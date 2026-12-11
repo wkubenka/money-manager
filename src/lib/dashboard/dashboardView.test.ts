@@ -178,6 +178,21 @@ describe('plan card (tests 5, 8, 9, 10, 37, 38, 39)', () => {
 		expect(row.barPercent).toBe(0);
 	});
 
+	it('keeps the minus sign on a negative total that rounds to $0', () => {
+		const plan = makePlan({ items: [item('fixed_costs', 500040)] });
+		const gf = planCardRows(plan, {})[3];
+		expect(gf.detail).toEqual({ kind: 'total', totalText: '−$0', negative: true });
+	});
+
+	it('prints -0% for a tiny negative percent, not red', () => {
+		const plan = makePlan({
+			items: [item('fixed_costs', 300000), item('investments', 100000), item('savings', 100200)]
+		});
+		const gf = planCardRows(plan, {})[3];
+		expect(gf.pillText).toBe('-0%');
+		expect(gf.pillRed).toBe(false);
+	});
+
 	it('ignored spending is never shown', () => {
 		const plan = makePlan();
 		const rows = planCardRows(plan, { ignored: 99999 });

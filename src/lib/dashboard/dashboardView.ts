@@ -2,7 +2,7 @@
 
 import { calculatePayoff } from '../debt/payoff';
 import { monthDayLabel, monthYearAfter, type Ymd } from '../format/dates';
-import { formatCents, formatDollars, rawDollars } from '../format/money';
+import { formatCents, rawDollars } from '../format/money';
 import { floatToString, numberFormat, phpRound } from '../format/phpMath';
 import type { Account } from '../netWorth/accounts';
 import type { Profile } from '../profile/profile';
@@ -46,7 +46,10 @@ export function planCardRows(
 ): PlanCardRow[] {
 	return SPENDING_CASES.map((category) => {
 		const total = categoryTotal(plan, category);
-		const planPercent = categoryPercent(plan, category);
+		// categoryPercent normalizes -0 to 0; PHP's round() keeps it, so the pill prints `-0%`.
+		const rawPercent = categoryPercent(plan, category);
+		const planPercent =
+			rawPercent === 0 && plan.monthlyIncome !== 0 && total / plan.monthlyIncome < 0 ? -0 : rawPercent;
 		const spent = monthTotals[category] ?? 0;
 		const remaining = total - spent;
 		const over = total > 0 && spent > total;
@@ -66,7 +69,7 @@ export function planCardRows(
 							remainingText: `${over ? '−' : ''}$${formatCents(Math.abs(remaining))} ${over ? 'over' : 'left'}`,
 							over
 						}
-					: { kind: 'total', totalText: formatDollars(total), negative: total < 0 },
+					: { kind: 'total', totalText: `${total < 0 ? '−' : ''}$${formatCents(Math.abs(total))}`, negative: total < 0 },
 			barPercent: Math.max(barPercent, 0),
 			barRed: over
 		};
