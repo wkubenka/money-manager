@@ -4,6 +4,7 @@
 	import { canEdit, getSession } from '../app/sessionContext';
 	import { localToday } from '../format/dates';
 	import TextField from '../ui/TextField.svelte';
+	import { birthdayCommitHandlers } from './birthdayCommit';
 	import { saveRetirementSettings, type Profile } from './profile';
 	import { retirementFields, validateRetirement, type RetirementFields } from './profileForm';
 
@@ -39,6 +40,7 @@
 	let busy = false;
 	let again = false;
 	const today = localToday();
+	const birthday = birthdayCommitHandlers(() => void commit());
 
 	// The profile changes underneath the editor: our own save, a reload from the other Mac, "Open for editing".
 	$effect(() => {
@@ -87,7 +89,7 @@
 			max={today}
 			bind:value={draft.dateOfBirth}
 			error={errors.dateOfBirth}
-			onchange={commit}
+			{...birthday}
 			disabled={!$editable}
 		/>
 	</div>

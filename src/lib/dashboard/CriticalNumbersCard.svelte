@@ -8,6 +8,7 @@
 	import RetirementEditor from '../profile/RetirementEditor.svelte';
 	import { saveEmergencyFundMonths, type Profile } from '../profile/profile';
 	import { checkEmergencyFundMonths } from '../profile/profileForm';
+	import { focusLeft, shown } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
 	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
 
@@ -26,6 +27,9 @@
 		editable: boolean;
 		onsaved: () => Promise<void>;
 	} = $props();
+
+	let focusInEditor = $state(false);
+	let editorBox = $state<HTMLElement>();
 
 	const db = getSession().pinnedDb();
 	const fund = $derived(emergencyFundView(accounts, plan, profile.emergencyFundMonths));
@@ -224,7 +228,16 @@
 		{/if}
 	</div>
 
-	{#if retirement.editorVisible}
-		<RetirementEditor {profile} labels="dashboard" {onsaved} />
+	{#if shown(retirement.editorVisible, focusInEditor)}
+		<!-- The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. -->
+		<div
+			bind:this={editorBox}
+			onfocusin={() => (focusInEditor = true)}
+			onfocusout={(e) => {
+				if (editorBox && focusLeft(e.relatedTarget as Node | null, editorBox)) focusInEditor = false;
+			}}
+		>
+			<RetirementEditor {profile} labels="dashboard" {onsaved} />
+		</div>
 	{/if}
 </div>

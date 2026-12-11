@@ -18,6 +18,7 @@
 		size = 'md',
 		id,
 		onkeydown,
+		onblur,
 		onchange,
 		inputRef = $bindable()
 	}: {
@@ -40,6 +41,7 @@
 		size?: 'md' | 'sm';
 		id?: string;
 		onkeydown?: (event: KeyboardEvent) => void;
+		onblur?: (event: FocusEvent) => void;
 		/** Fires when the value is committed: Enter or blur. */
 		onchange?: (event: Event) => void;
 		inputRef?: HTMLInputElement;
@@ -78,6 +80,7 @@
 			{disabled}
 			{autofocus}
 			{onkeydown}
+			{onblur}
 			{onchange}
 			aria-label={label ? undefined : ariaLabel}
 			aria-invalid={error ? true : undefined}
