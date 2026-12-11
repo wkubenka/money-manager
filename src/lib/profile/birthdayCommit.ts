@@ -1,6 +1,6 @@
 /**
- * Handlers for the Birthday date field. WebKit's segmented date control can fire `change` on every keystroke that
- * leaves a valid date (typing 1990 passes through 0001), so the birthday commits on blur and Enter only.
+ * Handlers for the Birthday field: it commits on blur and Enter only, once the whole date is typed. (It was a native
+ * date input, whose segmented control can fire `change` on keystrokes that pass through dates like 0001.)
  */
 export function birthdayCommitHandlers(commit: () => void): {
 	onblur: () => void;

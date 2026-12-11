@@ -42,6 +42,25 @@ export function isYmd(text: string): boolean {
 }
 
 /**
+ * A date as typed: `M/D/YYYY` with `/`, `-` or `.` between the parts, eight digits `MMDDYYYY`, or `YYYY-MM-DD`.
+ * Null unless it names a real calendar date with a four-digit year.
+ */
+export function parseTypedDate(text: string): Ymd | null {
+	const t = text.trim();
+	if (isYmd(t)) return t;
+	const m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/.exec(t) ?? /^(\d{2})()(\d{2})(\d{4})$/.exec(t);
+	if (!m) return null;
+	const ymd = format(Number(m[4]), Number(m[1]), Number(m[3]));
+	return isYmd(ymd) ? ymd : null;
+}
+
+/** A stored date as the Birthday field shows it: `MM/DD/YYYY`. */
+export function typedDate(date: Ymd): string {
+	const { y, m, d } = parts(date);
+	return `${pad(m, 2)}/${pad(d, 2)}/${pad(y, 4)}`;
+}
+
+/**
  * Whole years, like Carbon's `age`; a birthday today counts as had. For a birthday after `today` it is the negated
  * whole years until then (truncating toward zero), so a birthday within a year gives 0.
  */

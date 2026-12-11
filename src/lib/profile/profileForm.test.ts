@@ -35,7 +35,7 @@ describe('retirement settings form', () => {
 				withdrawalRate: 3.5
 			})
 		).toEqual({
-			dateOfBirth: '1990-01-02',
+			dateOfBirth: '01/02/1990',
 			retirementAge: '65',
 			expectedReturn: '7',
 			withdrawalRate: '3.5'
@@ -43,11 +43,25 @@ describe('retirement settings form', () => {
 	});
 
 	it('a birthday today or later is refused', () => {
-		for (const d of [TODAY, '2027-01-01', 'nonsense']) {
+		for (const d of [TODAY, '2027-01-01', '12/11/2026', '01/01/2027']) {
 			const r = validateRetirement(fields({ dateOfBirth: d }), TODAY);
 			expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a date before today.' } });
 		}
 		expect(validateRetirement(fields({ dateOfBirth: '2026-12-10' }), TODAY).ok).toBe(true);
+	});
+
+	it('a birthday is typed straight through as MM/DD/YYYY, with or without separators', () => {
+		for (const d of ['05/15/1990', '5/15/1990', '05151990', '1990-05-15']) {
+			const r = validateRetirement(fields({ dateOfBirth: d }), TODAY);
+			expect(r.ok && r.values.dateOfBirth).toBe('1990-05-15');
+		}
+	});
+
+	it('a birthday that is not a date asks for the format', () => {
+		for (const d of ['nonsense', '02/30/1990', '5/15/90', '13/01/1990']) {
+			const r = validateRetirement(fields({ dateOfBirth: d }), TODAY);
+			expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a date like 05/15/1990.' } });
+		}
 	});
 
 	it('blank fields save as null', () => {

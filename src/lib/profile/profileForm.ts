@@ -1,4 +1,4 @@
-import { isYmd } from '../format/dates';
+import { parseTypedDate, typedDate } from '../format/dates';
 import { isNumeric } from '../format/money';
 import type { Validated } from '../forms/fields';
 import type { Ymd } from '../format/dates';
@@ -25,7 +25,7 @@ export function commitAction(draft: RetirementFields, saved: RetirementFields): 
 /** As the old `mount()`: a NULL rate pre-fills 0, so the next save writes 0. */
 export function retirementFields(p: Profile): RetirementFields {
 	return {
-		dateOfBirth: p.dateOfBirth ?? '',
+		dateOfBirth: p.dateOfBirth === null ? '' : typedDate(p.dateOfBirth),
 		retirementAge: p.retirementAge === null ? '' : String(p.retirementAge),
 		expectedReturn: String(assumedRate(p.expectedReturn)),
 		withdrawalRate: String(assumedRate(p.withdrawalRate))
@@ -33,6 +33,7 @@ export function retirementFields(p: Profile): RetirementFields {
 }
 
 const BIRTHDAY = 'Enter a date before today.';
+const BIRTHDAY_FORMAT = 'Enter a date like 05/15/1990.';
 const AGE = 'Use a whole number from 1 to 120.';
 const RATE = 'Use a number from 0 to 30.';
 
@@ -53,7 +54,9 @@ export function validateRetirement(
 	const birthday = f.dateOfBirth.trim();
 	let dateOfBirth: Ymd | null = null;
 	if (birthday !== '') {
-		if (isYmd(birthday) && birthday < today) dateOfBirth = birthday;
+		const typed = parseTypedDate(birthday);
+		if (typed === null) errors.dateOfBirth = BIRTHDAY_FORMAT;
+		else if (typed < today) dateOfBirth = typed;
 		else errors.dateOfBirth = BIRTHDAY;
 	}
 

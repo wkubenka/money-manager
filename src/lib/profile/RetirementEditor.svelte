@@ -86,8 +86,7 @@
 	<div class="mb-3">
 		<TextField
 			label="Birthday"
-			type="date"
-			max={today}
+			placeholder="MM/DD/YYYY"
 			bind:value={draft.dateOfBirth}
 			error={errors.dateOfBirth}
 			{...birthday}
