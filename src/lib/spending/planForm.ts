@@ -1,4 +1,5 @@
-import { centsToInput, dollarsToCents, isNumeric, sanitizeMoneyInput } from '$lib/format/money';
+import { centsToInput } from '$lib/format/money';
+import { nameError, optionalAmount, requiredAmount, type Validated } from '$lib/forms/fields';
 import type { Plan, PlanDetails } from './plans';
 
 export interface PlanFormFields {
@@ -13,10 +14,6 @@ export interface ItemFields {
   name: string;
   amount: string;
 }
-
-export type Validated<T, K extends string> =
-  | { ok: true; values: T }
-  | { ok: false; errors: Partial<Record<K, string>> };
 
 export const EMPTY_PLAN_FORM: PlanFormFields = {
   name: '',
@@ -54,36 +51,6 @@ export function nextFormFields(
     return { form: filled, lastFilled: { ...filled } };
   }
   return { form, lastFilled };
-}
-
-const TOO_LONG = 'Keep the name to 255 characters or fewer.';
-
-/** Returns an error message, or null when the name is fine. */
-function nameError(name: string, requiredMessage: string): string | null {
-  if (name === '') return requiredMessage;
-  if ([...name].length > 255) return TOO_LONG;
-  return null;
-}
-
-/** A required money amount with a $0.01 minimum; returns cents or an error. */
-function requiredAmount(
-  raw: string,
-  messages: { required: string; numeric: string; min: string },
-): { cents: number } | { error: string } {
-  const s = sanitizeMoneyInput(raw);
-  if (s === '') return { error: messages.required };
-  if (!isNumeric(s)) return { error: messages.numeric };
-  if (Number(s) < 0.01) return { error: messages.min };
-  return { cents: dollarsToCents(s) };
-}
-
-/** An optional money amount (blank is 0) that cannot be negative. */
-function optionalAmount(raw: string): { cents: number } | { error: string } {
-  const s = sanitizeMoneyInput(raw);
-  if (s === '') return { cents: 0 };
-  if (!isNumeric(s)) return { error: 'Enter an amount, like 500.00.' };
-  if (Number(s) < 0) return { error: "This can't be negative." };
-  return { cents: dollarsToCents(s) };
 }
 
 export function validatePlanForm(f: PlanFormFields): Validated<PlanDetails, keyof PlanFormFields> {
