@@ -45,7 +45,14 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/app/` (bootstrap, menu, lifecycle, file actions), `src/lib/shell/`, `src/lib/screens/`, `src/lib/ui/`, `src/lib/format/` (`money.ts`: money formatting and parsing, cents ↔ dollars, matching the old app)
 - `src/lib/spending/` — spending categories, plan math, plan data access, plan/item form validation, and the plan page components
 - `src/lib/windfall/` — the windfall split and its panel
-- `src/routes/` — SvelteKit pages (Spending Plans is ported; the other feature pages are placeholders until ported)
+- `src/lib/netWorth/` — Net Worth accounts (data access, form validation, net worth math, page data) and the account category card
+- `src/lib/profile/` — the single-row profile (birthday, retirement age, return, withdrawal rate), retirement projection and form validation, and the retirement card and editor
+- `src/lib/debt/` — the debt payoff calculator (snowball and avalanche)
+- `src/lib/dashboard/` — the Dashboard's data access and view models, and its hero, Spending Plan, Critical Numbers and Recent Expenses cards
+- `src/lib/visions/` — Rich Life Vision data access (visions and categories, reordering) and its category card and sortable list
+- `src/lib/forms/` — shared form field validation (name length, required and optional amounts, `TOO_LARGE`)
+- `src/lib/format/{phpMath,dates}.ts` — PHP-compatible `round`, `number_format` and decimal casts, and calendar-date helpers (age, month bounds and labels) matching the old app
+- `src/routes/` — SvelteKit pages (Dashboard, Spending Plans and Net Worth are ported; the other feature pages are placeholders until ported)
 - `site/` — static marketing site
 - `docs/superpowers/` — design specs and plans
 - `scripts/parity/` — PHP scripts that generate golden outputs from the old app's formulas (run with PHP 8.3)
