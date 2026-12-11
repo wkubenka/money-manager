@@ -229,6 +229,24 @@ describe('DocumentSession and the other Mac', () => {
     expect(await lockOnShare()).toEqual(theirs);
   });
 
+  it('heartbeat that finds the other Mac took the file goes read-only even when the write-back fails', async () => {
+    await otherMacTakesFileWhileAsleep();
+    await addAccount('Mine');
+    vi.spyOn(h.driver, 'vacuumInto').mockRejectedValueOnce(new Error('disk full'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await h.advance(1000);
+
+    expect(h.openView()).toMatchObject({
+      mode: 'readOnly',
+      readOnlyReason: 'openElsewhere',
+      lockedBy: 'Other Mac',
+      saveState: 'held',
+      hasPendingChanges: true,
+    });
+    await expect(addAccount('Later')).rejects.toBeInstanceOf(ReadOnlyError);
+  });
+
   it('heartbeat that finds the other Mac took the file stays offline if the write-back cannot reach it', async () => {
     const theirs = await otherMacTakesFileWhileAsleep();
     await addAccount('Mine');

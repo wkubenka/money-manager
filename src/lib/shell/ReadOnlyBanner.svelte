@@ -30,7 +30,12 @@
 	</div>
 {:else if view.readOnlyReason === 'openElsewhere'}
 	<div class="flex items-center justify-between gap-4 border-b border-vault-card-bd bg-vault-card px-6 py-3 text-[13px] text-vault-warm">
-		<p>Opened read-only because it's open on {view.lockedBy ?? 'another Mac'}.</p>
+		<div>
+			<p>Opened read-only because it's open on {view.lockedBy ?? 'another Mac'}.</p>
+			{#if view.hasPendingChanges}
+				<p>Changes from this Mac haven't been saved to the server yet. They'll be saved when you open it for editing.</p>
+			{/if}
+		</div>
 		<Button onclick={() => attempt(() => session.openFile(view.targetPath))}>Open for editing</Button>
 	</div>
 {/if}

@@ -19,8 +19,8 @@ export class RustDbDriver implements DbDriver {
     return invoke<ExecResult>('db_execute', { sql, params: params ?? [] });
   }
 
-  async transaction(statements: Statement[]): Promise<void> {
-    await invoke('db_transaction', {
+  async transaction(statements: Statement[]): Promise<ExecResult[]> {
+    return invoke<ExecResult[]>('db_transaction', {
       statements: statements.map((s) => ({ sql: s.sql, params: s.params ?? [] }))
     });
   }

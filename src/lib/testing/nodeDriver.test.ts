@@ -48,6 +48,28 @@ describe('NodeDbDriver', () => {
     expect(await driver.select('SELECT * FROM t')).toEqual([]);
   });
 
+  it('transaction returns each statement result in order', async () => {
+    await driver.open(path.join(dir, 'a.db'), { readOnly: false });
+    await driver.execute('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
+    const results = await driver.transaction([
+      { sql: "INSERT INTO t (v) VALUES ('a')" },
+      { sql: "INSERT INTO t (v) VALUES ('b')" },
+      { sql: "UPDATE t SET v = 'c'" }
+    ]);
+    expect(results).toEqual([
+      { rowsAffected: 1, lastInsertId: 1 },
+      { rowsAffected: 1, lastInsertId: 2 },
+      { rowsAffected: 2, lastInsertId: 2 }
+    ]);
+  });
+
+  it('lastInsertId after an UPDATE still names the last insert', async () => {
+    await driver.open(path.join(dir, 'a.db'), { readOnly: false });
+    await driver.execute('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
+    await driver.execute("INSERT INTO t (v) VALUES ('a')");
+    expect(await driver.execute("UPDATE t SET v = 'b'")).toEqual({ rowsAffected: 1, lastInsertId: 1 });
+  });
+
   it('read-only open rejects writes', async () => {
     const p = await openWithTable();
     await driver.close();

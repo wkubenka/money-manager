@@ -5,7 +5,7 @@ import type { Backup } from '../backup/schema';
 import type { Db, DocumentInfo, SqlValue } from '../db/types';
 import type { FileStat } from '../files/types';
 import { DocumentIo, type WorkingPaths } from './documentIo';
-import { DocumentError, ReadOnlyError } from './errors';
+import { DocumentChangedError, DocumentError, ReadOnlyError } from './errors';
 import { isForeignFreshLock, readLock, type LockInfo } from './lock';
 import { readMeta } from './meta';
 import { serverLabel } from './naming';
@@ -25,10 +25,15 @@ export type { OpenOptions, OpenView, SaveState, SessionDeps, SessionView, Timing
 
 /** The document whose working copy the driver has open. */
 interface OpenDoc {
+  /** Which document this is: kept by a reopen, reload or Save As; new for another file or a new file. */
+  id: number;
   target: string;
   paths: WorkingPaths;
   record: WorkingCopyRecord;
 }
+
+/** The document a db call is for: its id, null for none (refused), or undefined for whatever is open. */
+type CallFor = number | null | undefined;
 
 /** How an open shows the document: editable, or read-only and why. */
 type Access = Pick<OpenView, 'mode' | 'readOnlyReason' | 'lockedBy'>;
@@ -57,7 +62,11 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
  */
 export class DocumentSession {
   readonly view: Readable<SessionView>;
-  /** The open document for features: calls wait out a reload or idle resume; writes need it open and editable. */
+  /**
+   * The open document: calls wait out a reload, idle resume or another file opening. One made for the document on
+   * screen is refused with `DocumentChangedError` if another document opened (or it closed) meanwhile. Writes need
+   * it open and editable. Pages and components use `pinnedDb()`, which also refuses calls made after a switch.
+   */
   readonly db: Db;
 
   private readonly deps: SessionDeps;
@@ -67,6 +76,10 @@ export class DocumentSession {
   private readonly viewStore: Writable<SessionView>;
   private current: SessionView = { kind: 'starting' };
   private doc: OpenDoc | null = null;
+  /** The last `OpenDoc.id` handed out. */
+  private docIds = 0;
+  /** The id of the document the open view shows; null while no document is showing. */
+  private shownDocId: number | null = null;
   private closing = false;
   private version = 0;
   private changeSeq = 0;
@@ -76,7 +89,10 @@ export class DocumentSession {
   /** The lock was let go for idleness and no resume has been asked for yet. */
   private idleReleased = false;
   private lastActivity = 0;
-  /** A reload, idle resume, conflict resolution or Save As in progress: db calls wait for it (it may swap the working copy). */
+  /**
+   * A reload, idle resume, conflict resolution, Save As, open or close in progress: db calls wait for it (it may
+   * swap or close the working copy).
+   */
   private barrier: Promise<void> | null = null;
   /** What the lock warning covers, so Cancel can go back to it while its document is still open. */
   private viewBehindWarning: SessionView | null = null;
@@ -93,7 +109,7 @@ export class DocumentSession {
     this.io = new DocumentIo(deps, this.timings, this.now);
     this.viewStore = writable<SessionView>(this.current);
     this.view = readonly(this.viewStore);
-    this.db = this.guardedDb();
+    this.db = this.guardedDb(() => this.shownDocId ?? undefined);
   }
 
   /** Reopens the last file, or shows the welcome screen (with the error if the last file can't be opened). */
@@ -157,7 +173,7 @@ export class DocumentSession {
 
   close(): Promise<{ unsavedChanges: boolean }> {
     return this.enqueue(async () => {
-      const unsavedChanges = await this.closeDocument();
+      const unsavedChanges = await this.holding(this.closeDocument());
       this.setView({ kind: 'none', error: null });
       return { unsavedChanges };
     });
@@ -191,6 +207,17 @@ export class DocumentSession {
     if (this.doc) this.updateView(this.doc, { notice: null });
   }
 
+  /**
+   * A Db for the document on screen now: its calls go through like `db`'s, but every one is refused with
+   * `DocumentChangedError` once another document opens or it closes, even a call made after the switch (the next
+   * write in a chain the old page began), and all of them if no document was showing. Pages and components make
+   * one at init: they mount only while a document is open, and fresh for another one.
+   */
+  pinnedDb(): Db {
+    const docId = this.shownDocId;
+    return this.guardedDb(() => docId);
+  }
+
   /** Resolves once the queue is empty, including work queued while waiting. */
   async settled(): Promise<void> {
     let tail: Promise<void>;
@@ -214,7 +241,7 @@ export class DocumentSession {
   }
 
   /** Holds db calls until `work` is done. Holds stack: a new one also waits for the one before. */
-  private raiseBarrier(work: Promise<void>): void {
+  private raiseBarrier(work: Promise<unknown>): void {
     const barrier: Promise<void> = Promise.allSettled([this.barrier, work]).then(() => {
       if (this.barrier === barrier) this.barrier = null;
     });
@@ -225,31 +252,38 @@ export class DocumentSession {
     while (this.barrier) await this.barrier;
   }
 
-  /** Runs queued work that swaps the working copy with db calls held until it's done. */
-  private async holding(work: Promise<void>): Promise<void> {
+  /**
+   * Runs queued work that swaps or closes the working copy with db calls held until it's done. The work must
+   * reach the document through `deps.driver`, never `this.db`, or it would wait on its own hold.
+   */
+  private async holding<T>(work: Promise<T>): Promise<T> {
     this.raiseBarrier(work);
-    await work;
+    return await work;
   }
 
   // Guarded db and change tracking.
 
-  private guardedDb(): Db {
+  /** `callFor` says which document a call is for, as the call is made (see `refuseIfChanged`). */
+  private guardedDb(callFor: () => CallFor): Db {
     const { driver } = this.deps;
     return {
       select: async <T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]> => {
+        const docId = callFor();
         if (this.barrier) await this.passBarrier();
+        this.refuseIfChanged(docId);
         return driver.select<T>(sql, params);
       },
-      execute: (sql, params) => this.guardedWrite(() => driver.execute(sql, params)),
-      transaction: (statements) => this.guardedWrite(() => driver.transaction(statements)),
+      execute: (sql, params) => this.guardedWrite(callFor(), () => driver.execute(sql, params)),
+      transaction: (statements) => this.guardedWrite(callFor(), () => driver.transaction(statements)),
     };
   }
 
-  private async guardedWrite<T>(write: () => Promise<T>): Promise<T> {
+  private async guardedWrite<T>(docId: CallFor, write: () => Promise<T>): Promise<T> {
     // A write is activity too: after an idle release it retakes the file first.
     if (this.idleReleased) this.noteActivity();
     // Counted as in flight only after the wait, so a close queued ahead of a resume can't deadlock on it.
     if (this.barrier) await this.passBarrier();
+    this.refuseIfChanged(docId);
     if (!this.acceptsWrites()) throw new ReadOnlyError();
     const op = write().then(async (result) => {
       await this.markDirty();
@@ -261,6 +295,17 @@ export class DocumentSession {
     } finally {
       this.inFlightWrites.delete(op);
     }
+  }
+
+  /**
+   * A call made for a document (`docId`, its id) never runs against another one: if another file opened, a new
+   * file was created (even over the same path), or the document closed while it waited, it's refused (pages for
+   * the new file mount fresh). A reopen, reload or Save As keeps the document, so its calls go through. A call for
+   * no document (null: a pinned Db made with none showing) is always refused; `db`'s calls made with none showing
+   * (undefined) are left as they were.
+   */
+  private refuseIfChanged(docId: CallFor): void {
+    if (docId !== undefined && this.doc?.id !== docId) throw new DocumentChangedError();
   }
 
   private acceptsWrites(): boolean {
@@ -306,7 +351,8 @@ export class DocumentSession {
    */
   private openDocument(target: string, opts: OpenRequest): Promise<void> {
     // Reopening the current file: db calls wait until it's done (then land in the reopened document). A change
-    // made mid-open would otherwise be copied over, or left behind a copy staged before its write-back.
+    // made mid-open would otherwise be copied over, or left behind a copy staged before its write-back. Another
+    // file holds them only from when the current one closes (`replaceDocument`), and refuses them after.
     return this.doc?.target === target ? this.holding(this.openTarget(target, opts)) : this.openTarget(target, opts);
   }
 
@@ -316,22 +362,30 @@ export class DocumentSession {
     await Promise.allSettled([...this.inFlightWrites]);
     await this.writeBack();
     const paths = await this.io.workingPaths(target);
-    const record = this.doc?.target === target ? this.doc.record : await this.io.loadRecord(paths);
+    // Reopening the open file: it's the same document, so its record and id carry over.
+    const same = this.doc?.target === target ? this.doc : null;
+    const record = same ? same.record : await this.io.loadRecord(paths);
     let stat = await this.io.statTarget(target);
     if (!stat && record?.smbSource) stat = await this.io.waitForTarget(target, record.smbSource);
-    if (!stat) return this.openUnreachable(target, paths, record);
+    if (!stat) {
+      // The folder is there but the file isn't: gone, not unreachable. Thrown before anything closes. A
+      // pending working copy still opens read-only (its unsaved changes are all that's left of the file).
+      const folder = target.slice(0, target.lastIndexOf('/'));
+      if (!record?.pending && (await this.io.exists(folder))) throw new DocumentError('not-found');
+      return this.openUnreachable(target, paths, record, same);
+    }
     await this.deps.files.cleanupTemps(target, STALE_TEMP_MS);
     const access = await this.accessFor(target, opts);
     if (!access) return;
     if (record?.pending && (await this.io.exists(paths.db))) {
-      return this.openPending({ target, paths, record }, stat, access);
+      return this.openPending({ id: this.idFor(same), target, paths, record }, stat, access);
     }
     const baseline = await this.io.copyTargetIn(target, paths.theirs);
     const info = await this.io.validate(paths.theirs);
     await this.replaceDocument(target, async () => {
       await this.io.copyOverWorkingCopy(paths.theirs, paths.db);
       const invariantsChanged = await this.io.prepareWorkingCopy(paths.db);
-      await this.activate(await this.newDoc(target, paths, baseline, false), access);
+      await this.activate(await this.newDoc(this.idFor(same), target, paths, baseline, false), access);
       const editable = access.mode === 'editable';
       if (editable && (info.userVersion < SCHEMA_VERSION || invariantsChanged)) await this.markDirty();
     });
@@ -348,14 +402,22 @@ export class DocumentSession {
     return null;
   }
 
-  /** The target can't be reached: its working copy read-only if this Mac has one, else the unreachable screen. */
-  private async openUnreachable(target: string, paths: WorkingPaths, record: WorkingCopyRecord | null) {
+  /**
+   * The target can't be reached: its working copy read-only if this Mac has one, else the unreachable screen.
+   * `same` is the open document when it's this file.
+   */
+  private async openUnreachable(
+    target: string,
+    paths: WorkingPaths,
+    record: WorkingCopyRecord | null,
+    same: OpenDoc | null,
+  ): Promise<void> {
     if (await this.io.exists(paths.db)) {
       const kept = record ?? { targetPath: target, baseline: null, pending: false, smbSource: null };
-      const doc: OpenDoc = { target, paths, record: kept };
+      const doc: OpenDoc = { id: this.idFor(same), target, paths, record: kept };
       return this.openWorkingCopy(doc, () => this.activate(doc, OFFLINE));
     }
-    await this.closeDocument();
+    await this.holding(this.closeDocument());
     this.setView({ kind: 'unreachable', targetPath: target, server: serverLabel(record?.smbSource ?? null) });
   }
 
@@ -399,14 +461,23 @@ export class DocumentSession {
       await this.io.keepUnsavedChanges(target, paths);
       await this.deps.files.remove(paths.db);
       await this.io.prepareWorkingCopy(paths.db, fill);
-      const doc = await this.newDoc(target, paths, null, true);
+      // A new document, even over the open file's own path.
+      const doc = await this.newDoc(this.idFor(null), target, paths, null, true);
       if ((await this.publishChanges(doc)) !== 'saved') throw new DocumentError('save-failed');
       await this.activate(doc);
     });
   }
 
-  /** Closes the current document, then runs `open`; if that fails, falls back to the welcome screen. */
-  private async replaceDocument(target: string, open: () => Promise<void>): Promise<void> {
+  /**
+   * Closes the current document, then runs `open`; if that fails, falls back to the welcome screen. Db calls
+   * wait throughout (stacked on the caller's hold for a same-file reopen or Save As), so none reach the driver
+   * while it's closed or another file is going in.
+   */
+  private replaceDocument(target: string, open: () => Promise<void>): Promise<void> {
+    return this.holding(this.closeThenOpen(target, open));
+  }
+
+  private async closeThenOpen(target: string, open: () => Promise<void>): Promise<void> {
     await this.closeDocument();
     try {
       await open();
@@ -427,9 +498,18 @@ export class DocumentSession {
     this.setView({ kind: 'none', error: errorMessage(e) });
   }
 
-  private async newDoc(target: string, paths: WorkingPaths, baseline: Baseline | null, pending: boolean) {
+  /**
+   * The id for a document about to open: the open document's when it's the same one (`same`: reopened, or
+   * carried on by Save As), else a new one. Taken only once the open is going ahead, so an open that stops at the
+   * lock warning or the unreachable screen hands out none.
+   */
+  private idFor(same: OpenDoc | null): number {
+    return same?.id ?? ++this.docIds;
+  }
+
+  private async newDoc(id: number, target: string, paths: WorkingPaths, baseline: Baseline | null, pending: boolean) {
     const smbSource = await this.deps.files.volumeSmbSource(target).catch(() => null);
-    const doc: OpenDoc = { target, paths, record: { targetPath: target, baseline, pending, smbSource } };
+    const doc: OpenDoc = { id, target, paths, record: { targetPath: target, baseline, pending, smbSource } };
     await this.persistRecord(doc);
     return doc;
   }
@@ -447,17 +527,17 @@ export class DocumentSession {
     if ((shown.kind === 'open' || shown.kind === 'conflict') && shown.targetPath === doc.target) this.version++;
     this.doc = doc;
     this.lastActivity = this.now();
-    const offlinePending = access.readOnlyReason === 'unreachable' && doc.record.pending;
     this.setView({
       kind: 'open',
       targetPath: doc.target,
+      docId: doc.id,
       ...access,
       meta,
       server: serverLabel(doc.record.smbSource),
       notice: null,
       version: this.version,
       ...this.saveFields(doc),
-      ...(offlinePending ? { saveState: 'offline' } : {}),
+      ...(doc.record.pending && access.readOnlyReason ? { saveState: access.readOnlyReason === 'unreachable' ? 'offline' : 'held' } : {}),
     });
   }
 
@@ -628,11 +708,12 @@ export class DocumentSession {
     } catch {
       throw new DocumentError('save-failed');
     }
-    // Closing the current document removes its lock.
+    // Closing the current document removes its lock. The same document goes on under the new path: calls held
+    // meanwhile land in it.
     await this.replaceDocument(target, async () => {
       await this.io.copyOverWorkingCopy(doc.paths.db, paths.db);
       await this.io.prepareWorkingCopy(paths.db);
-      await this.activate(await this.newDoc(target, paths, published, false));
+      await this.activate(await this.newDoc(this.idFor(doc), target, paths, published, false));
     });
   }
 
@@ -844,9 +925,15 @@ export class DocumentSession {
     this.stopHeartbeat();
     this.lockHeld = false;
     await Promise.allSettled([...this.inFlightWrites]);
-    await this.writeBack();
-    // Still editable, or editable behind a lock warning for another file (Cancel then shows it read-only).
-    if (doc === this.doc && this.canWriteBack(doc)) this.updateView(doc, elsewhere(theirs.computer));
+    try {
+      await this.writeBack();
+    } finally {
+      // Still editable (even if the write-back threw), or editable behind a lock warning for another file
+      // (Cancel then shows it read-only). Offline and conflict aren't, so those views stay.
+      if (doc === this.doc && this.canWriteBack(doc)) {
+        this.updateView(doc, { ...elsewhere(theirs.computer), ...(doc.record.pending ? { saveState: 'held' as const } : {}) });
+      }
+    }
   }
 
   /**
@@ -897,6 +984,8 @@ export class DocumentSession {
 
   private setView(view: SessionView): void {
     this.current = view;
+    // An open view always shows `this.doc` (`activate` sets it first): db calls made now are for it.
+    this.shownDocId = view.kind === 'open' ? view.docId : null;
     this.viewStore.set(view);
   }
 

@@ -75,7 +75,11 @@
 						<ReadOnlyBanner {view} {session} />
 					{/if}
 					<div role="main" class="flex-1 overflow-y-auto p-10">
-						{@render children()}
+						<!-- Another document (another file, or a new one over this path) mounts pages fresh: nothing of the
+						     old one's state carries over. Save As keeps the document, so pages and their input stay. -->
+						{#key view.docId}
+							{@render children()}
+						{/key}
 					</div>
 				</div>
 			</div>

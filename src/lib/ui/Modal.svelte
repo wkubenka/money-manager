@@ -1,0 +1,33 @@
+<script lang="ts">
+	import { Dialog } from 'bits-ui';
+	import type { Snippet } from 'svelte';
+
+	let {
+		open = $bindable(),
+		eyebrow,
+		title,
+		description,
+		actions
+	}: { open: boolean; eyebrow?: string; title: string; description?: string; actions: Snippet } = $props();
+</script>
+
+<!-- bits-ui traps focus inside, moves it into the dialog on open, restores it on close, and closes on Escape. -->
+<Dialog.Root bind:open>
+	<Dialog.Portal>
+		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/60" />
+		<Dialog.Content
+			class="fixed top-1/2 left-1/2 z-50 w-[440px] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-vault-card-bd bg-vault-card p-6"
+		>
+			{#if eyebrow}
+				<div class="eyebrow mb-1.5" style="letter-spacing: 0.15em;">{eyebrow}</div>
+			{/if}
+			<Dialog.Title class="font-display text-[20px] leading-tight text-vault-text">{title}</Dialog.Title>
+			{#if description}
+				<Dialog.Description class="mt-2 text-[13px] text-vault-textsub">{description}</Dialog.Description>
+			{/if}
+			<div class="mt-5 flex justify-end gap-2">
+				{@render actions()}
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>

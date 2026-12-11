@@ -8,6 +8,8 @@ export function statusText(view: OpenView, now: number): string {
       return 'Saving…';
     case 'offline':
       return "Can't reach server";
+    case 'held':
+      return `Not saved · open on ${view.lockedBy ?? 'another Mac'}`;
     case 'saved':
       return view.meta.lastSavedBy === null
         ? 'Saved'

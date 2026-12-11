@@ -68,7 +68,8 @@ pub fn open(path: &str, read_only: bool) -> Result<Connection, String> {
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
     };
     let conn = Connection::open_with_flags(path, access).map_err(err)?;
-    conn.execute_batch("PRAGMA foreign_keys = ON").map_err(err)?;
+    conn.execute_batch("PRAGMA foreign_keys = ON")
+        .map_err(err)?;
     Ok(conn)
 }
 
@@ -101,14 +102,24 @@ pub fn execute(conn: &Connection, sql: &str, params: &[Value]) -> Result<ExecRes
     })
 }
 
-pub fn transaction(conn: &mut Connection, statements: &[Statement]) -> Result<(), String> {
+pub fn transaction(
+    conn: &mut Connection,
+    statements: &[Statement],
+) -> Result<Vec<ExecResult>, String> {
     let tx = conn.transaction().map_err(err)?;
+    let mut results = Vec::with_capacity(statements.len());
     for statement in statements {
         let bound: Vec<SqlValue> = statement.params.iter().map(to_sql).collect();
-        tx.execute(&statement.sql, params_from_iter(bound))
+        let rows_affected = tx
+            .execute(&statement.sql, params_from_iter(bound))
             .map_err(err)?;
+        results.push(ExecResult {
+            rows_affected: rows_affected as u64,
+            last_insert_id: tx.last_insert_rowid(),
+        });
     }
-    tx.commit().map_err(err)
+    tx.commit().map_err(err)?;
+    Ok(results)
 }
 
 pub fn inspect(path: &str) -> Result<DocumentInfo, String> {
@@ -207,7 +218,7 @@ pub fn db_execute(
 pub fn db_transaction(
     state: tauri::State<DbState>,
     statements: Vec<Statement>,
-) -> Result<(), String> {
+) -> Result<Vec<ExecResult>, String> {
     with_conn(&state, |c| transaction(c, &statements))
 }
 
@@ -290,6 +301,38 @@ mod tests {
         assert!(transaction(&mut conn, &statements).is_err());
         let rows = select(&conn, "SELECT COUNT(*) AS n FROM t", &[]).unwrap();
         assert_eq!(rows[0]["n"], json!(0));
+    }
+
+    #[test]
+    fn transaction_returns_each_statements_result() {
+        let (_d, path) = temp_db();
+        let mut conn = open(&path, false).unwrap();
+        execute(
+            &conn,
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)",
+            &[],
+        )
+        .unwrap();
+        let sql = |s: &str| Statement {
+            sql: s.into(),
+            params: vec![],
+        };
+        let results = transaction(
+            &mut conn,
+            &[
+                sql("INSERT INTO t (v) VALUES ('a')"),
+                sql("INSERT INTO t (v) VALUES ('b')"),
+                sql("UPDATE t SET v = 'c'"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            results
+                .iter()
+                .map(|r| (r.rows_affected, r.last_insert_id))
+                .collect::<Vec<_>>(),
+            vec![(1, 1), (1, 2), (2, 2)]
+        );
     }
 
     #[test]

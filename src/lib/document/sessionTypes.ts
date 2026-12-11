@@ -13,7 +13,7 @@ export const DEFAULT_TIMINGS = {
 };
 export type Timings = typeof DEFAULT_TIMINGS;
 
-export type SaveState = 'saved' | 'pending' | 'saving' | 'offline';
+export type SaveState = 'saved' | 'pending' | 'saving' | 'offline' | 'held';
 
 export type SessionView =
   | { kind: 'starting' }
@@ -24,6 +24,8 @@ export type SessionView =
   | {
       kind: 'open';
       targetPath: string;
+      /** Which document this is: kept by a reopen, reload or Save As; new for another file or a new file. */
+      docId: number;
       mode: 'editable' | 'readOnly';
       readOnlyReason: 'unreachable' | 'openElsewhere' | null;
       /** The lock holder's computer when read-only because of `openElsewhere`; null otherwise. */

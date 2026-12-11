@@ -6,6 +6,10 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
+	// Tests run in node but must compile and run Svelte runes for the client ($effect is a no-op on the server).
+	environments: process.env.VITEST
+		? { ssr: { consumer: 'client', resolve: { conditions: ['browser'], externalConditions: ['browser'] } } }
+		: undefined,
 	clearScreen: false,
 	server: {
 		port: 1420,

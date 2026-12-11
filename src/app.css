@@ -70,6 +70,17 @@
 	border-radius: 3px;
 }
 
+/* Number fields look like the other fields: no stepper arrows */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+input[type='number'] {
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+
 /* Display type: hero numbers, page titles, plan names */
 .font-display {
 	font-family: var(--font-serif);
