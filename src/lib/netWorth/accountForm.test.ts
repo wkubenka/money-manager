@@ -83,6 +83,17 @@ describe('validateNewAccount', () => {
 	it.each(['5%', '1,5', '150', '-1'])('rate %j is refused', (raw) => {
 		expect(validateNewAccount('debt', { name: 'Card', balance: '5000', minimumPayment: '', interestRate: raw }).ok).toBe(false);
 	});
+	it.each(['1e400', '1e20'])('refuses %j as a balance and as a minimum payment', (raw) => {
+		const tooLarge = 'That amount is too large.';
+		expect(validateNewAccount('assets', { ...EMPTY_ACCOUNT_FIELDS, name: 'House', balance: raw })).toEqual({
+			ok: false,
+			errors: { balance: tooLarge },
+		});
+		expect(validateNewAccount('debt', { name: 'Card', balance: '5', minimumPayment: raw, interestRate: '' })).toEqual({
+			ok: false,
+			errors: { minimumPayment: tooLarge },
+		});
+	});
 });
 
 describe('accountEditFields', () => {
