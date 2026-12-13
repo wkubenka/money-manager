@@ -59,6 +59,17 @@ describe('validateBackup', () => {
     expect(!result.ok && result.errors[0]).toContain('windfall_plan');
   });
 
+  it('rejects a date that is not a real calendar date, as the old date_format:Y-m-d rule did', () => {
+    for (const bad of ['1990-02-30', '2026-13-01', '2026-00-10']) {
+      const d = data();
+      d.profile.date_of_birth = bad;
+      expect(validateBackup(d).ok).toBe(false);
+    }
+    const d = data();
+    d.profile.date_of_birth = '2000-02-29';
+    expect(validateBackup(d).ok).toBe(true);
+  });
+
   it('accepts expected_return given as the string "8.0" and stores 8', async () => {
     const d = data();
     d.profile.expected_return = '8.0';

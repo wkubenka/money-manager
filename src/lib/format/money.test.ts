@@ -7,6 +7,7 @@ import {
 	formatDollars,
 	formatPercent,
 	isNumeric,
+	rawDollars,
 	sanitizeMoneyInput
 } from './money';
 
@@ -50,5 +51,11 @@ describe('money helpers', () => {
 		expect(formatPercent(57.5)).toBe('57.5');
 		expect(formatPercent(-12.5)).toBe('-12.5');
 		expect(formatPercent(-0)).toBe('0');
+	});
+	it('prints raw dollars with the sign after the $', () => {
+		expect(rawDollars(50000)).toBe('$500');
+		expect(rawDollars(-50000)).toBe('$-500');
+		expect(rawDollars(12345, 2)).toBe('$123.45');
+		expect(rawDollars(0)).toBe('$0');
 	});
 });

@@ -8,17 +8,8 @@
 	src: url('/fonts/dm-sans.woff2') format('woff2');
 }
 
-@font-face {
-	font-family: 'Fraunces';
-	font-style: normal;
-	font-weight: 100 1000;
-	font-display: swap;
-	src: url('/fonts/fraunces.woff2') format('woff2');
-}
-
 @theme {
 	--font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji';
-	--font-serif: 'Fraunces', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
 
 	/* Vault palette */
 	--color-vault-bg: #0c0f0e;
@@ -83,7 +74,7 @@ input[type='number'] {
 
 /* Display type: hero numbers, page titles, plan names */
 .font-display {
-	font-family: var(--font-serif);
+	font-family: var(--font-sans);
 	font-weight: 300;
 	letter-spacing: -0.005em;
 }

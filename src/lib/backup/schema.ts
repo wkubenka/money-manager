@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isYmd } from '../format/dates';
 
 export const OLD_BACKUP_MESSAGE =
   'This backup is from an older version of Astute Money. Export again from the latest version of the old app.';
@@ -11,7 +12,8 @@ const text = z.string().max(255);
 const cents = z.number().int().min(0);
 const sortOrder = z.number().int().min(0);
 const percent = z.number().int().min(0).max(100);
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date as YYYY-MM-DD');
+/** A real calendar date as YYYY-MM-DD, as the old importer's date_format:Y-m-d rule required. */
+const ymd = z.string().refine(isYmd, 'must be a date as YYYY-MM-DD');
 /** PHP's boolean rule accepts 1/0 as well as true/false. Stored as 0/1. */
 const bool = z.union([z.boolean(), z.literal(0), z.literal(1)]).transform((v) => (v === true || v === 1 ? 1 : 0));
 /** The old app exports Laravel decimal casts as strings such as "8.0". */

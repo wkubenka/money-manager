@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { localEdits } from '../app/localEdits';
 	import { getSession } from '../app/sessionContext';
 	import { DocumentChangedError } from '../document/errors';
 	import type { OpenView } from '../document/sessionTypes';
@@ -11,10 +12,12 @@
 
 	let hasDebt = $state(false);
 
-	// Re-runs when the data reloads (`version`) and when a different file opens (`targetPath`).
+	// Re-runs when the data reloads (`version`), when a different file opens (`targetPath`) and after local edits.
 	$effect(() => {
 		void view.version;
 		void view.targetPath;
+		// Also after this window's own account adds and removes.
+		void $localEdits;
 		let live = true;
 		session.db
 			.select("SELECT EXISTS(SELECT 1 FROM net_worth_accounts WHERE category = 'debt') AS has_debt")
@@ -62,7 +65,7 @@
 <aside class="flex h-screen w-[232px] shrink-0 flex-col border-r border-vault-sidebar-bd bg-vault-sidebar">
 	<div class="border-b border-vault-sidebar-bd px-6 pt-7 pb-5">
 		<a href="/" class="block leading-none">
-			<div class="font-serif text-[22px] leading-none font-normal text-vault-accent italic">Astute</div>
+			<div class="font-sans text-[22px] leading-none font-normal text-vault-accent italic">Astute</div>
 			<div class="mt-[3px] text-[9px] tracking-[0.2em] text-vault-muted">MONEY</div>
 		</a>
 	</div>
