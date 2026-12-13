@@ -22,6 +22,24 @@ export function commitAction(draft: RetirementFields, saved: RetirementFields): 
 		: 'save';
 }
 
+/**
+ * The draft after the profile reloads: each field still showing what it was filled with (nobody typed in it) takes
+ * the reloaded value, and typed fields stay as typed.
+ */
+export function refillDraft(
+	draft: RetirementFields,
+	filled: RetirementFields,
+	next: RetirementFields
+): RetirementFields {
+	const pick = (k: keyof RetirementFields) => (draft[k] === filled[k] ? next[k] : draft[k]);
+	return {
+		dateOfBirth: pick('dateOfBirth'),
+		retirementAge: pick('retirementAge'),
+		expectedReturn: pick('expectedReturn'),
+		withdrawalRate: pick('withdrawalRate')
+	};
+}
+
 /** As the old `mount()`: a NULL rate pre-fills 0, so the next save writes 0. */
 export function retirementFields(p: Profile): RetirementFields {
 	return {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile } from './profile';
-import { checkEmergencyFundMonths, commitAction, retirementFields, validateRetirement } from './profileForm';
+import {
+	checkEmergencyFundMonths,
+	commitAction,
+	refillDraft,
+	retirementFields,
+	validateRetirement
+} from './profileForm';
 
 const TODAY = '2026-12-11';
 const fields = (o = {}) => ({
@@ -133,5 +139,29 @@ describe('commitAction', () => {
 		const saved = fields();
 		expect(commitAction(fields({ withdrawalRate: '5' }), saved)).toBe('save');
 		expect(commitAction(fields({ withdrawalRate: '4' }), saved)).toBe('skip');
+	});
+});
+
+describe('refillDraft', () => {
+	it('takes the reloaded value for each field nobody typed in, and keeps the typed ones', () => {
+		const filled = fields();
+		const draft = fields({ retirementAge: '60' });
+		const reloaded = fields({ expectedReturn: '6.5', retirementAge: '67', dateOfBirth: '1990-01-01' });
+		expect(refillDraft(draft, filled, reloaded)).toEqual({
+			dateOfBirth: '1990-01-01',
+			retirementAge: '60',
+			expectedReturn: '6.5',
+			withdrawalRate: '4'
+		});
+	});
+
+	it('an untouched draft becomes the reloaded values', () => {
+		const reloaded = fields({ withdrawalRate: '3.5' });
+		expect(refillDraft(fields(), fields(), reloaded)).toEqual(reloaded);
+	});
+
+	it('a cleared field counts as typed in', () => {
+		const draft = fields({ dateOfBirth: '' });
+		expect(refillDraft(draft, fields(), fields({ dateOfBirth: '1980-02-02' })).dateOfBirth).toBe('');
 	});
 });

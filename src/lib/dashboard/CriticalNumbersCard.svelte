@@ -8,6 +8,7 @@
 	import RetirementEditor from '../profile/RetirementEditor.svelte';
 	import { saveEmergencyFundMonths, type Profile } from '../profile/profile';
 	import { checkEmergencyFundMonths } from '../profile/profileForm';
+	import { commitQueue } from '../ui/commitQueue';
 	import { focusLeft, shown } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
 	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
@@ -42,9 +43,20 @@
 	let goalStart = $state('');
 	// The months being saved, shown until the reload lands.
 	let goalSaving = $state<number | null>(null);
-	// A value committed during a save (arrow keys step and commit), saved once that one is done.
-	let goalNext: number | null = null;
-	let goalBusy = false;
+	// The latest months committed. Arrow keys step and commit, so more can come during a save: the queue saves the
+	// latest once that save is done.
+	let goalWanted = 0;
+	const saveGoalQueue = commitQueue(async () => {
+		if (!editable) return;
+		const months = goalWanted;
+		goalSaving = months;
+		try {
+			await attempt(() => saveEmergencyFundMonths(db, months));
+			await onsaved();
+		} finally {
+			goalSaving = null;
+		}
+	});
 	let refocusGoal = false;
 	let goalInput = $state<HTMLInputElement>();
 	let goalButton = $state<HTMLElement>();
@@ -101,27 +113,13 @@
 			void closeGoal();
 			return;
 		}
-		void saveGoal(months);
+		saveGoal(months);
 	}
 
-	async function saveGoal(months: number) {
+	function saveGoal(months: number) {
 		if (!editable) return;
-		if (goalBusy) {
-			goalNext = months;
-			return;
-		}
-		goalBusy = true;
-		goalSaving = months;
-		try {
-			await attempt(() => saveEmergencyFundMonths(db, months));
-			await onsaved();
-		} finally {
-			goalBusy = false;
-			goalSaving = null;
-			const next = goalNext;
-			goalNext = null;
-			if (next !== null) void saveGoal(next);
-		}
+		goalWanted = months;
+		void saveGoalQueue();
 	}
 </script>
 

@@ -3,10 +3,17 @@
 	import { attempt } from '../app/fileActions';
 	import { canEdit, getSession } from '../app/sessionContext';
 	import { localToday } from '../format/dates';
+	import { draftCommits } from '../ui/draftCommits';
 	import TextField from '../ui/TextField.svelte';
 	import { birthdayCommitHandlers } from './birthdayCommit';
 	import { saveRetirementSettings, type Profile } from './profile';
-	import { commitAction, retirementFields, validateRetirement, type RetirementFields } from './profileForm';
+	import {
+		commitAction,
+		refillDraft,
+		retirementFields,
+		validateRetirement,
+		type RetirementFields
+	} from './profileForm';
 
 	let {
 		profile,
@@ -30,11 +37,7 @@
 			: { age: 'Retire Age', rate: 'Return %', withdraw: 'Withdrawal %' }
 	);
 
-	const same = (a: RetirementFields, b: RetirementFields) => commitAction(a, b) === 'skip';
-
 	let draft = $state<RetirementFields>(untrack(() => retirementFields(profile)));
-	// What the draft was last filled with: while it still shows that (nothing typed), a changed profile refills it.
-	let lastFilled: RetirementFields = untrack(() => retirementFields(profile));
 	let errors = $state<Partial<Record<keyof RetirementFields, string>>>({});
 	// Set with the errors, not in an effect: the card decides whether to keep the editor in the same flush as the blur.
 	function showErrors(next: Partial<Record<keyof RetirementFields, string>>) {
@@ -42,55 +45,42 @@
 		invalid = Object.keys(next).length > 0;
 	}
 	let birthdayInput = $state<HTMLInputElement>();
-	let busy = false;
-	let again = false;
+	// A partly cleared or partly typed birthday reads as '': say so, and don't save it as no birthday.
+	const birthdayIncomplete = () => birthdayInput?.validity.badInput ?? false;
 	const today = localToday();
-	const birthday = birthdayCommitHandlers(() => void commit());
 
-	// The profile changes underneath the editor: our own save, a reload from the other Mac, "Open for editing".
-	$effect(() => {
-		const next = retirementFields(profile);
-		untrack(() => {
-			if (same(draft, lastFilled)) draft = { ...next };
-			lastFilled = next;
-		});
-	});
-
-	async function commit() {
-		if (!$editable) return;
-		if (busy) {
-			// A field committed during a save: save the draft again once this one is done.
-			again = true;
-			return;
-		}
-		// A partly cleared or partly typed birthday reads as '': say so, and don't save it as no birthday.
-		const birthdayIncomplete = birthdayInput?.validity.badInput ?? false;
+	const commits = draftCommits<RetirementFields>({
+		filled: untrack(() => retirementFields(profile)),
+		getDraft: () => ({ ...draft }),
+		setDraft: (next) => (draft = next),
+		refill: refillDraft,
 		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
-		if (!birthdayIncomplete && same(draft, lastFilled)) {
-			showErrors({});
-			return;
-		}
-		busy = true;
-		again = false;
-		try {
-			const submitted = { ...draft };
-			const result = validateRetirement(submitted, today, { birthdayIncomplete });
+		changed: (d, filled) => birthdayIncomplete() || commitAction(d, filled) === 'save',
+		onUnchanged: () => showErrors({}),
+		save: async (submitted) => {
+			if (!$editable) return false;
+			const result = validateRetirement(submitted, today, { birthdayIncomplete: birthdayIncomplete() });
 			showErrors(result.ok ? {} : result.errors);
-			if (!result.ok) return;
+			if (!result.ok) return false;
 			let saved = false;
 			await attempt(async () => {
 				await saveRetirementSettings(db, result.values);
 				saved = true;
 			});
-			if (!saved) return;
-			// Until the reload lands the draft counts as filled, so the saved profile replaces it unless typed over.
-			lastFilled = submitted;
-			await onsaved();
-		} finally {
-			busy = false;
-			if (again) void commit();
-		}
+			return saved;
+		},
+		afterSave: () => onsaved()
+	});
+	function commit() {
+		if ($editable) void commits.commit();
 	}
+	const birthday = birthdayCommitHandlers(commit);
+
+	// The profile changes underneath the editor: our own save, a reload from the other Mac, "Open for editing".
+	$effect(() => {
+		const next = retirementFields(profile);
+		untrack(() => commits.reload(next));
+	});
 </script>
 
 <div class="mt-4 border-t border-vault-card-bd pt-4">
