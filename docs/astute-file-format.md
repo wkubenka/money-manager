@@ -137,7 +137,7 @@ Rich Life Vision entries: what a rich life means to the person.
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY | no | — | |
-| `rich_life_vision_category_id` | INTEGER | yes | — | The group, or NULL for none. Deleting the group sets this to NULL. |
+| `rich_life_vision_category_id` | INTEGER | yes | — | The group, or NULL for none. Deleting the group sets this to NULL. Astute treats an id with no matching group as none. |
 | `text` | TEXT | no | — | |
 | `sort_order` | INTEGER | no | `0` | |
 | `created_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
