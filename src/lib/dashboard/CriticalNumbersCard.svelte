@@ -135,7 +135,7 @@
 {/snippet}
 
 <div class="rounded-xl border border-vault-card-bd bg-vault-card px-[26px] py-[22px]">
-	<div class="eyebrow">Critical Numbers</div>
+	<h2 class="eyebrow">Critical Numbers</h2>
 	<div class="flex flex-col">
 		<div class="py-3.5">
 			<div class="mb-1.5 flex items-baseline justify-between">

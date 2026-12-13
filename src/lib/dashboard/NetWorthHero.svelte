@@ -18,7 +18,7 @@
 	style="background: linear-gradient(160deg, var(--color-vault-card) 0%, var(--color-vault-bg) 80%);"
 >
 	<div class="mb-2.5 flex items-center justify-between">
-		<div class="eyebrow" style="letter-spacing: 0.16em;">Your Net Worth</div>
+		<h2 class="eyebrow" style="letter-spacing: 0.16em;">Your Net Worth</h2>
 		<a href="/net-worth" class="text-[11px] text-vault-muted transition-colors hover:text-vault-accent">
 			Manage accounts →
 		</a>

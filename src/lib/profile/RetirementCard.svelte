@@ -39,7 +39,7 @@
 
 <div class="rounded-2xl border border-vault-card-bd bg-vault-card px-[26px] py-6">
 	<div class="flex items-center justify-between">
-		<div class="eyebrow text-vault-textsub" style="letter-spacing: 0.13em;">Retirement Estimator</div>
+		<h2 class="eyebrow text-vault-textsub" style="letter-spacing: 0.13em;">Retirement Estimator</h2>
 		{#if projection}
 			<IconButton icon="cog-6-tooth" label="Adjust assumptions" onclick={() => (adjusting = !adjusting)} />
 		{/if}

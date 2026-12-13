@@ -200,7 +200,7 @@
 
 <div bind:this={cardEl} class="rounded-xl border border-vault-card-bd bg-vault-card px-[26px] py-[22px]">
 	<div class="mb-1 flex items-start justify-between">
-		<div class="eyebrow">Rich Life Vision</div>
+		<h2 class="eyebrow">Rich Life Vision</h2>
 		<IconButton
 			icon={editing ? 'lock-open' : 'lock-closed'}
 			label={editing ? 'Lock list' : 'Unlock list'}

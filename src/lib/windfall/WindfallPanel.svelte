@@ -59,7 +59,7 @@
 <div class="rounded-xl border border-vault-card-bd bg-vault-card px-[26px] py-5">
 	<div class="mb-3.5 flex items-start justify-between">
 		<div>
-			<div class="eyebrow text-vault-textsub" style="letter-spacing: 0.15em;">Windfall Plan</div>
+			<h2 class="eyebrow text-vault-textsub" style="letter-spacing: 0.15em;">Windfall Plan</h2>
 			<div class="font-display text-[16px] font-light text-vault-text">How to split unexpected income</div>
 		</div>
 		{#if !editing}

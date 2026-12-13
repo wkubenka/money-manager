@@ -19,6 +19,9 @@
 	const data = $derived(q.data);
 </script>
 
+<!-- The page has no visible title (the hero leads), but VoiceOver's heading list needs one. -->
+<h1 class="sr-only">Dashboard</h1>
+
 {#if !data}
 	{#if q.error}
 		<p class="text-[12px] text-vault-red">{q.error}</p>

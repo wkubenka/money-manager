@@ -145,7 +145,7 @@
 			<div class="flex items-start justify-between">
 				<div>
 					<div class="mb-2 flex items-center gap-2.5">
-						<span class="font-display text-[22px] font-normal text-vault-text">{selected.name}</span>
+						<h2 class="font-display text-[22px] font-normal text-vault-text">{selected.name}</h2>
 						{#if selected.isCurrent}
 							<Badge tone="accent">Current</Badge>
 						{:else}

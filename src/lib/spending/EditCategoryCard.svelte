@@ -200,7 +200,7 @@
 <div bind:this={cardEl} class="rounded-2xl border border-vault-card-bd bg-vault-card px-[26px] py-5">
 	<div class="mb-3.5 flex items-center gap-2.5">
 		<span class="size-[7px] rounded-full" style="background: {meta.color};"></span>
-		<span class="font-display text-[15px] font-normal text-vault-text">{meta.label}</span>
+		<h2 class="font-display text-[15px] font-normal text-vault-text">{meta.label}</h2>
 		<Badge tone={summary.healthy ? 'accent' : 'warm'}>{formatPercent(summary.percent)}%</Badge>
 		<span class="text-[11px] text-vault-muted">ideal: {meta.idealLabel}</span>
 	</div>

@@ -109,7 +109,7 @@
 		{/if}
 
 		<div class="mb-5 rounded-2xl border border-vault-card-bd bg-vault-card px-[26px] py-[22px]">
-			<div class="eyebrow mb-4" style="letter-spacing: 0.13em;">Plan Details</div>
+			<h2 class="eyebrow mb-4" style="letter-spacing: 0.13em;">Plan Details</h2>
 
 			{#if form}
 				<form onsubmit={onSubmit}>
@@ -183,7 +183,7 @@
 					<div class="flex items-center justify-between">
 						<div class="flex items-center gap-2.5">
 							<span class="size-[7px] rounded-full" style="background: {CATEGORY.guilt_free.color};"></span>
-							<span class="font-display text-[15px] font-normal text-vault-text">{CATEGORY.guilt_free.label}</span>
+							<h2 class="font-display text-[15px] font-normal text-vault-text">{CATEGORY.guilt_free.label}</h2>
 							<Badge tone={guiltFree.healthy ? 'accent' : 'warm'}>{formatPercent(guiltFree.percent)}%</Badge>
 							<span class="text-[11px] text-vault-muted">ideal: {CATEGORY.guilt_free.idealLabel}</span>
 						</div>
