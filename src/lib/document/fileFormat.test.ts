@@ -7,6 +7,8 @@ import { CATEGORY, PLANNED_CATEGORIES } from '../spending/category';
 import { MAX_ITEMS_PER_CATEGORY, MAX_PLANS } from '../spending/plans';
 import { openMigratedDb } from '../testing/migratedDb';
 import type { NodeDbDriver } from '../testing/nodeDriver';
+// Schema SQL without its layout, so the document can lay statements out for reading.
+import { normalizeSql } from '../testing/schemaSql';
 import { APPLICATION_ID, SCHEMA_VERSION } from './schema';
 import { STALE_TEMP_MS } from './session';
 import { DEFAULT_TIMINGS } from './sessionTypes';
@@ -102,14 +104,6 @@ function quickReference(label: string): string {
   const row = firstTable(section('## Quick reference')).find(([first]) => first === label);
   if (!row) throw new Error(`${DOC_PATH} has no "${label}" row in its quick reference`);
   return row[1];
-}
-
-/** Schema SQL without its layout, so the document can lay statements out for reading. */
-function normalizeSql(sql: string): string {
-  return sql
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([(),])\s*/g, '$1')
-    .trim();
 }
 
 type Query = (sql: string, params?: SqlValue[]) => Promise<Record<string, SqlValue>[]>;
