@@ -45,6 +45,19 @@ Each says what was decided, why, and what it costs if wrong.
 - **An expense category the app doesn't know** (a file written elsewhere) gives its Recent Expenses avatar no color instead of breaking the Dashboard.
 - `docs/astute-file-format.md` now lists the runway, age, retirement projection, safe withdrawal and Debt Free date under "Values Astute calculates", and gives the birthday's form range.
 
+## Fixed after the merge (branch `phase3-follow-ups`)
+
+The issues filed from the PR reviews, fixed after #9 merged:
+
+- **#12, headings for VoiceOver.** The card titles are now headings with the same classes. The Dashboard gets a screen-reader-only `h1` "Dashboard" and an `h2` per card. On Net Worth the categories and Retirement Estimator are `h2`. On Spending Plans the selected plan and Windfall Plan are `h2` and the plan's categories `h3`, and the edit page's Plan Details and categories are `h2`. The old app used `div`s.
+- **#13, the save ordering is tested.** `src/lib/ui/commitQueue.ts` runs one save at a time, and a save asked for meanwhile runs once more with the latest state; the goal editor uses it. `src/lib/ui/draftCommits.ts` holds the retirement editor's draft bookkeeping: skip an unchanged draft, keep the last saved values when a save fails, and count the draft as saved until the reload lands.
+- **#14, the Dashboard's retirement prompt.** When the editor isn't showing (a birthday is saved but the age is at or past retirement age), the prompt reads "Set your birthday and retirement age on the Net Worth page." and links there. The old app pointed "below" at nothing.
+- **#15, refill per field.** A reload refills each retirement field nobody typed in (`refillDraft` in `profileForm.ts`). Before, typing in one field kept the other three at their old values, so the next save wrote back a rate changed on the other Mac.
+- **#16, a partly cleared birthday.** WebKit reports a date control with only some parts filled as `''`, the same as a cleared one, so clearing just the month and leaving the field erased the birthday. The editor now reads the control's `validity.badInput`: a partly filled birthday saves nothing and shows "Enter a complete date." Clearing every part still clears it.
+- **#17, orphaned visions.** A vision whose category is missing (a file written with foreign keys off) is now part of Uncategorized for reordering and for numbering new visions, as it already was for display.
+
+#15 and #16 were checked in an offscreen WKWebView with the real retirement editor and real key events, and a control run with the previous editor reproduced each bug. #12, #13 and #14 were checked in the running app on a scratch file.
+
 ## Deferred follow-ups
 
 Minor findings from the task reviews that were not fixed on this branch, then the checks the hand test left for the author.
