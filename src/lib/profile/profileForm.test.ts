@@ -58,6 +58,15 @@ describe('retirement settings form', () => {
 		expect(validateRetirement(fields({ dateOfBirth: '2026-12-10' }), TODAY).ok).toBe(true);
 	});
 
+	it('a partly filled birthday is refused, though its value is as empty as a cleared one', () => {
+		const r = validateRetirement(fields({ dateOfBirth: '' }), TODAY, { birthdayIncomplete: true });
+		expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a complete date.' } });
+		expect(validateRetirement(fields({ dateOfBirth: '' }), TODAY, { birthdayIncomplete: false })).toEqual({
+			ok: true,
+			values: { dateOfBirth: null, retirementAge: 65, expectedReturn: 7, withdrawalRate: 4 }
+		});
+	});
+
 	it('blank fields save as null', () => {
 		const r = validateRetirement(
 			{ dateOfBirth: ' ', retirementAge: '', expectedReturn: '  ', withdrawalRate: '' },

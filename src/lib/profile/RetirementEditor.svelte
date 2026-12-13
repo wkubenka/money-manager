@@ -41,6 +41,7 @@
 		errors = next;
 		invalid = Object.keys(next).length > 0;
 	}
+	let birthdayInput = $state<HTMLInputElement>();
 	let busy = false;
 	let again = false;
 	const today = localToday();
@@ -62,8 +63,10 @@
 			again = true;
 			return;
 		}
+		// A partly cleared or partly typed birthday reads as '': say so, and don't save it as no birthday.
+		const birthdayIncomplete = birthdayInput?.validity.badInput ?? false;
 		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
-		if (same(draft, lastFilled)) {
+		if (!birthdayIncomplete && same(draft, lastFilled)) {
 			showErrors({});
 			return;
 		}
@@ -71,7 +74,7 @@
 		again = false;
 		try {
 			const submitted = { ...draft };
-			const result = validateRetirement(submitted, today);
+			const result = validateRetirement(submitted, today, { birthdayIncomplete });
 			showErrors(result.ok ? {} : result.errors);
 			if (!result.ok) return;
 			let saved = false;
@@ -97,6 +100,7 @@
 			type="date"
 			max={today}
 			bind:value={draft.dateOfBirth}
+			bind:inputRef={birthdayInput}
 			error={errors.dateOfBirth}
 			{...birthday}
 			disabled={!$editable}

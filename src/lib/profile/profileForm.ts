@@ -35,6 +35,8 @@ export function retirementFields(p: Profile): RetirementFields {
 const BIRTHDAY = 'Enter a date before today.';
 /** WebKit's date control holds years like 0019 while the year is typed; a blur then must not save one. */
 const BIRTHDAY_EARLY = 'Enter a date in 1900 or later.';
+/** WebKit reports a date control with only some parts filled as '', the same as a cleared one. */
+const BIRTHDAY_INCOMPLETE = 'Enter a complete date.';
 const AGE = 'Use a whole number from 1 to 120.';
 const RATE = 'Use a number from 0 to 30.';
 
@@ -46,15 +48,21 @@ function rateValue(raw: string): { value: number | null } | { error: string } {
 	return n >= 0 && n <= 30 ? { value: n } : { error: RATE };
 }
 
+/**
+ * `birthdayIncomplete`: the date control is partly filled (its `validity.badInput`). Its value is then '', which
+ * would otherwise mean no birthday and erase the stored one.
+ */
 export function validateRetirement(
 	f: RetirementFields,
-	today: Ymd
+	today: Ymd,
+	{ birthdayIncomplete = false }: { birthdayIncomplete?: boolean } = {}
 ): Validated<RetirementSettings, keyof RetirementFields> {
 	const errors: Partial<Record<keyof RetirementFields, string>> = {};
 
 	const birthday = f.dateOfBirth.trim();
 	let dateOfBirth: Ymd | null = null;
-	if (birthday !== '') {
+	if (birthdayIncomplete) errors.dateOfBirth = BIRTHDAY_INCOMPLETE;
+	else if (birthday !== '') {
 		if (!isYmd(birthday) || birthday >= today) errors.dateOfBirth = BIRTHDAY;
 		else if (birthday < '1900-01-01') errors.dateOfBirth = BIRTHDAY_EARLY;
 		else dateOfBirth = birthday;
