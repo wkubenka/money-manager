@@ -164,6 +164,16 @@ export function retirementView(
 	};
 }
 
+/**
+ * The text when retirement can't project. The editor shows below only without a birthday (or while focus or an
+ * error keeps it), so otherwise the prompt points at Net Worth, where the settings always are.
+ */
+export function retirementPrompt(editorShown: boolean): { text: string; href: string | null } {
+	return editorShown
+		? { text: 'Set your birthday and retirement age below.', href: null }
+		: { text: 'Set your birthday and retirement age on the Net Worth page.', href: '/net-worth' };
+}
+
 export function recentExpenseRows(expenses: RecentExpense[]): {
 	id: number;
 	initial: string;

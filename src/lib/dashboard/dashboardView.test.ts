@@ -14,6 +14,7 @@ import {
 	planCardRows,
 	planIncomeText,
 	recentExpenseRows,
+	retirementPrompt,
 	retirementView,
 	runwayText,
 	uncategorizedNudge
@@ -321,6 +322,14 @@ describe('retirement (tests 33, 34, 36)', () => {
 			TODAY
 		);
 		expect(v.card).toMatchObject({ kind: 'projection', safeText: null });
+	});
+
+	it('the prompt points at the editor while it shows, and at Net Worth when it does not', () => {
+		expect(retirementPrompt(true)).toEqual({ text: 'Set your birthday and retirement age below.', href: null });
+		expect(retirementPrompt(false)).toEqual({
+			text: 'Set your birthday and retirement age on the Net Worth page.',
+			href: '/net-worth'
+		});
 	});
 
 	it('hides the editor once a birthday exists even when the age cannot project', () => {

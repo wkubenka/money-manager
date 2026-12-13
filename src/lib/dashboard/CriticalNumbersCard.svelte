@@ -11,7 +11,7 @@
 	import { commitQueue } from '../ui/commitQueue';
 	import { focusLeft, shown } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
-	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
+	import { debtFreeView, emergencyFundView, retirementPrompt, retirementView } from './dashboardView';
 
 	let {
 		accounts,
@@ -37,6 +37,10 @@
 	const fund = $derived(emergencyFundView(accounts, plan, profile.emergencyFundMonths));
 	const debt = $derived(debtFreeView(accounts, plan, today));
 	const retirement = $derived(retirementView(profile, categoryTotals(accounts).investments, plan, today));
+	// The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. It also
+	// stays while a field shows an error.
+	const editorShown = $derived(shown(retirement.editorVisible, focusInEditor, editorInvalid));
+	const prompt = $derived(retirementPrompt(editorShown));
 
 	// The emergency fund goal: click (or Enter/Space) opens a number input that commits on `change`.
 	let goalOpen = $state(false);
@@ -219,16 +223,20 @@
 					<span class="text-[10px] text-vault-muted">{retirement.card.ageText}</span>
 				</div>
 			</a>
+		{:else if prompt.href}
+			<a href={prompt.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
+				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
+				<div class="text-[12px] text-vault-muted">{prompt.text}</div>
+			</a>
 		{:else}
 			<div class="py-3.5">
 				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
-				<div class="text-[12px] text-vault-muted">Set your birthday and retirement age below.</div>
+				<div class="text-[12px] text-vault-muted">{prompt.text}</div>
 			</div>
 		{/if}
 	</div>
 
-	{#if shown(retirement.editorVisible, focusInEditor, editorInvalid)}
-		<!-- The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. It also stays while a field shows an error. -->
+	{#if editorShown}
 		<div
 			bind:this={editorBox}
 			onfocusin={() => (focusInEditor = true)}
