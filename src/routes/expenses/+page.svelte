@@ -22,8 +22,9 @@
 	import type { SpendingCategory } from '$lib/spending/category';
 	import { PAGE_SIZE, type ExpenseTab } from '$lib/expenses/expenseList';
 	import ExpenseTabs from '$lib/expenses/ExpenseTabs.svelte';
-	import { needsCategorizingText, tabItems } from '$lib/expenses/expensesView';
+	import { needsCategorizingText, skippedAtImportText, tabItems } from '$lib/expenses/expensesView';
 	import FirstAccountCard from '$lib/expenses/FirstAccountCard.svelte';
+	import ImportModal from '$lib/expenses/ImportModal.svelte';
 	import MonthSummaryCard from '$lib/expenses/MonthSummaryCard.svelte';
 	import { loadExpensesPage } from '$lib/expenses/pageData';
 	import { localToday, monthYearLabel } from '$lib/format/dates';
@@ -54,11 +55,14 @@
 	let confirmingRemove = $state(false);
 	let bulk = $state<{ merchant: string; category: SpendingCategory; count: number } | null>(null);
 	let bulkOpen = $state(false);
+	let importOpen = $state(false);
+	let skippedAtImport = $state<string | null>(null);
 
 	/** Every tab change goes through here: it resets paging and closes an open rename or row edit. */
 	async function selectTab(next: ExpenseTab) {
 		tab = next;
 		limit = PAGE_SIZE;
+		skippedAtImport = null;
 		cancelRename();
 		editingId = null;
 		await q.refresh();
@@ -285,6 +289,7 @@
 						error={renameError}
 						editable={$editable}
 						{busy}
+						onimport={() => (importOpen = true)}
 						onrename={startRename}
 						onsave={saveRename}
 						oncancel={cancelRename}
@@ -331,6 +336,15 @@
 				</div>
 			{/if}
 
+			{#if skippedAtImport}
+				<div
+					role="status"
+					class="mb-4 flex items-center gap-2 rounded-lg border border-vault-warm/25 bg-vault-warm/8 px-4 py-2"
+				>
+					<span class="text-[12px] text-vault-warm">{skippedAtImport}</span>
+				</div>
+			{/if}
+
 			{#if shown.kind !== 'uncategorized'}
 				<AddExpenseForm
 					accounts={data.accounts}
@@ -358,7 +372,6 @@
 				onremove={askRemove}
 				onloadmore={loadMore}
 			/>
-			<!-- Task 11: the import modal, opened from AccountHeader's onimport. -->
 		{/if}
 	</section>
 
@@ -380,6 +393,22 @@
 			onconfirm={categorizeAll}
 			onclose={closeBulk}
 		/>
+	{/if}
+	{#if shown.kind === 'account'}
+		{@const account = data.accounts.find((a) => a.id === shown.id)}
+		{#if account}
+			<ImportModal
+				bind:open={importOpen}
+				{db}
+				accountId={account.id}
+				accountName={account.name}
+				editable={$editable}
+				onimported={async (skipped) => {
+					skippedAtImport = skipped > 0 ? skippedAtImportText(skipped) : null;
+					await q.refresh();
+				}}
+			/>
+		{/if}
 	{/if}
 	<DeleteAccountModal bind:open={confirmingDelete} editable={$editable} {busy} onconfirm={deleteAccount} />
 {/if}
