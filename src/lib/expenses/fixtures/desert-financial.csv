@@ -1,0 +1,6 @@
+"Transaction ID","Posting Date","Effective Date","Transaction Type","Posting Status","Amount","Check Number","Reference Number","Description","Transaction Category","Type","Balance","Memo","Extended Description"
+"20261201 1234567 1,234 12,345,678,901","12/1/2026","12/1/2026","Debit","Posted","-42.50000","","1000000001","CEDAR GROVE MARKET","Groceries","POS","1,250.00000","","CEDAR GROVE MARKET #12"
+"20261202 2345678 2,345 23,456,789,012","12/2/2026","12/1/2026","Debit","Posted","-9.99000","","1000000002","STREAMLINE MUSIC","Entertainment","POS","1,240.01000","","STREAMLINE MUSIC SUB"
+"20261203 3456789 3,456 34,567,890,123","12/3/2026","12/3/2026","Credit","Posted","1500.00000","","1000000003","EXAMPLE PAYROLL","Income","ACH","2,740.01000","","EXAMPLE PAYROLL DEP"
+"20261204 4567890 4,567 45,678,901,234","12/4/2026","12/4/2026","Debit","Posted","-120.00000","","1000000004","SUNSET UTILITIES","Bills","ACH","2,620.01000","","SUNSET UTILITIES AUTOPAY"
+"20261205 5678901 5,678 56,789,012,345","12/5/2026","12/5/2026","Debit","Posted","-3.25000","","1000000005","CORNER DELI","Dining","POS","2,616.76000","","CORNER DELI"
