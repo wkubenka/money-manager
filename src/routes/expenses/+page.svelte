@@ -190,9 +190,9 @@
 				// The row fades out for 300 ms once the write has succeeded, then the list drops it.
 				fadingId = expense.id;
 				await new Promise((resolve) => setTimeout(resolve, 300));
-				fadingId = null;
 			}
 			await q.refresh();
+			fadingId = null;
 			if (saved && count > 0) {
 				bulk = { merchant: expense.merchant, category, count };
 				bulkOpen = true;
@@ -245,11 +245,16 @@
 		});
 	}
 
+	/** Paging is a read, so it works in read-only mode; it only waits for a running write. */
 	async function loadMore() {
-		await run(async () => {
+		if (busy) return;
+		busy = true;
+		try {
 			limit += PAGE_SIZE;
 			await q.refresh();
-		});
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function deleteAccount() {

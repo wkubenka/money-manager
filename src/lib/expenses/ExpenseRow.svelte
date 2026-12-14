@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { expenseDateLabel } from '../format/dates';
 	import { formatCents } from '../format/money';
@@ -53,10 +54,13 @@
 	// The edit form's fields start from the expense each time the row enters edit mode.
 	let fields = $state<ExpenseFields>({ accountId: '', date: '', merchant: '', category: '', amount: '' });
 	let errors = $state<Errors>({});
+	// Only the false-to-true change seeds the fields, so a reload with a new `expense` object keeps what was typed.
 	$effect(() => {
 		if (editing) {
-			fields = expenseEditFields(expense);
-			errors = {};
+			untrack(() => {
+				fields = expenseEditFields(expense);
+				errors = {};
+			});
 		}
 	});
 

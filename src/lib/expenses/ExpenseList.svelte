@@ -91,6 +91,6 @@
 
 {#if hasMore}
 	<div class="flex justify-center py-5">
-		<Button variant="ghost" onclick={onloadmore} disabled={!editable || busy}>Load more</Button>
+		<Button variant="ghost" onclick={onloadmore} disabled={busy}>Load more</Button>
 	</div>
 {/if}
