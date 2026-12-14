@@ -7,6 +7,7 @@ import { asciiLower, phpFloat, phpTrim } from './phpCompat';
 
 export const CSV_UNREADABLE = 'Could not read the file.';
 export const CSV_EMPTY = 'The file appears to be empty.';
+export const CSV_BAD_QUOTES = "Some rows in this file have a quote mark out of place, so it couldn't be read safely.";
 export const CSV_NO_COLUMNS = 'Could not detect Date, Description, or Amount columns in this file.';
 
 export interface CsvColumns {
@@ -36,8 +37,8 @@ const STATUS_HEADERS = ['status'];
 
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
-/** Splits CSV text into rows of fields: BOM stripped, then Papa Parse with every option pinned. */
-export function splitCsv(text: string): string[][] {
+/** Papa Parse with every option pinned, after the BOM is stripped. */
+function papaParse(text: string) {
 	return Papa.parse<string[]>(stripBom(text), {
 		delimiter: ',',
 		quoteChar: '"',
@@ -45,7 +46,12 @@ export function splitCsv(text: string): string[][] {
 		header: false,
 		dynamicTyping: false,
 		skipEmptyLines: false
-	}).data;
+	});
+}
+
+/** Splits CSV text into rows of fields: BOM stripped, then Papa Parse with every option pinned. */
+export function splitCsv(text: string): string[][] {
+	return papaParse(text).data;
 }
 
 function detectColumn(headers: string[], candidates: string[]): number | null {
@@ -70,7 +76,8 @@ interface RawRow {
 /** A port of the old `CsvExpenseImporter::parse`, steps 1 to 9 (no database). */
 export async function parseBankCsv(text: string): Promise<ParsedCsv> {
 	if (stripBom(text) === '') return { ok: false, feedback: CSV_EMPTY };
-	const records = splitCsv(text);
+	const { data: records, errors } = papaParse(text);
+	if (errors.some((e) => e.type === 'Quotes')) return { ok: false, feedback: CSV_BAD_QUOTES };
 	if (records.length === 0) return { ok: false, feedback: CSV_EMPTY };
 
 	const headers = records[0].map((h) => asciiLower(phpTrim(h)));

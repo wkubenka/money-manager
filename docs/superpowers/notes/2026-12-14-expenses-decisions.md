@@ -16,6 +16,13 @@ Each says what was decided, why, and what it costs if wrong.
 8. [Task 9] Ruling: the parser trims the date cell with the PHP-compatible trim before reading it. `Carbon::parse` accepted surrounding whitespace and the design is silent. Cost if wrong: nothing for the three banks, whose dates aren't padded.
 9. [Task 9] Ruling: the real-exports test never prints field values on failure. It collects mismatches as "file, row index, field name" strings plus counts and asserts that list is empty, and its error paths (child-process stderr, JSON parse errors, read and parse throws) are scrubbed too. The repo is public and failure output lands in logs. Cost if wrong: nothing. The author's three real exports matched the PHP parser row for row.
 10. [Task 12] Ruling: Task 12 was split. Steps 2 and 3 (the directory map, this note, the suites) came first as Task 12a, then the final whole-branch review and its fixes, then the hand test with the author on the reviewed code. The hand test needs the author and should run once, on the final code. Cost if wrong: one extra small docs commit.
+11. [Final review] Ruling: `parseBankCsv` refuses any file where Papa Parse reports an error of type `Quotes`, with `CSV_BAD_QUOTES`. The spec assumed a malformed quote affects one line, but Papa's recovery swallows every row up to the next quote character, so later rows were dropped or merged with no message. A backslash-escaped quote is refused too; a space before an opening quote raises no error and stays an accepted difference. Cost if wrong: a file with a stray quote can't be imported until fixed by hand.
+12. [Final review] Ruling: `buildReview` gives `NO_TRANSACTIONS` ("No transactions were found in this file.") when there are no new rows or matches, nothing passed the filters and no date was unreadable (a header-only file, an all-Pending Citi file, all-short rows). Review Focus 1 requires a clear message. Cost if wrong: one message the old app didn't show.
+13. [Final review] Ruling: a failure while reading or decoding the file shows `CSV_UNREADABLE`, never the raw error text; a failure in the review's database read goes through `attempt()`. Cost if wrong: less detail in a rare error.
+
+## Final review
+
+The whole-branch review's findings were fixed in one pass: I1 (stray quote refuses the file), I2 (the no-transactions message), T11 (read errors show `CSV_UNREADABLE`), M1 (the Change category trigger's name contains its visible text), M2 (`ImportModal` keyed by account), M3 (the modal can't be dismissed during a running import), M4 (the pool-order test now tells `ORDER BY id` from `date DESC`), M5 (the real-exports test names files by position), and the docs (directory map, design spec example dates, this note). The reviewer triaged every deferred minor as "can wait" and agreed with every ruling.
 
 ## Checked during execution
 
@@ -44,3 +51,11 @@ Minor findings from the task reviews that were not fixed on this branch.
 ## Hand test
 
 To do: run with the author after the final review.
+
+- [ ] The rename input keeps focus, with "New" selected, after the menu closes and after "+ New account".
+- [ ] The bulk-categorize modal leaves no scroll lock or `pointer-events: none` after "No thanks" or Escape.
+- [ ] The 300 ms fade, and focus returning after a row is saved or cancelled.
+- [ ] Focus rings aren't clipped by the row's `overflow-hidden`.
+- [ ] Import: dropping on the zone, Browse, the 2 MB limit, a non-UTF-8 file, the review tables, the import itself, and a re-import showing `ALREADY_IMPORTED`.
+- [ ] hash-wasm runs in the webview.
+- [ ] The Save-As acceptance import.

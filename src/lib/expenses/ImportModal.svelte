@@ -71,29 +71,38 @@
 		feedback = null;
 		parsing = true;
 		try {
-			const text = await read();
-			if (mine !== generation) return;
-			if (typeof text !== 'string') {
-				feedback = text.error;
+			let parsed: Awaited<ReturnType<typeof parseBankCsv>>;
+			try {
+				const text = await read();
+				if (mine !== generation) return;
+				if (typeof text !== 'string') {
+					feedback = text.error;
+					return;
+				}
+				parsed = await parseBankCsv(text);
+			} catch {
+				// Reading, decoding or parsing failed (a directory dropped, a file that vanished): never show raw error text.
+				if (mine === generation) feedback = CSV_UNREADABLE;
 				return;
 			}
-			const parsed = await parseBankCsv(text);
 			if (mine !== generation) return;
 			if (!parsed.ok) {
 				feedback = parsed.feedback;
 				return;
 			}
-			const built = await buildReview(db, accountId, parsed);
-			if (mine !== generation) return;
-			feedback = built.feedback;
-			if (built.newRows.length > 0 || built.matches.length > 0) {
-				review = built;
-				rowOn = built.newRows.map(() => true);
-				matchOn = built.matches.map(() => true);
+			let built: ImportReview | null = null;
+			// A database read: failures go through the app's usual error path, not the amber box.
+			await attempt(async () => {
+				built = await buildReview(db, accountId, parsed);
+			});
+			if (mine !== generation || built === null) return;
+			const done: ImportReview = built;
+			feedback = done.feedback;
+			if (done.newRows.length > 0 || done.matches.length > 0) {
+				review = done;
+				rowOn = done.newRows.map(() => true);
+				matchOn = done.matches.map(() => true);
 			}
-		} catch (e) {
-			if (mine !== generation) return;
-			feedback = e instanceof Error && e.message ? e.message : CSV_UNREADABLE;
 		} finally {
 			if (mine === generation) parsing = false;
 		}
@@ -108,8 +117,8 @@
 				directory: false,
 				filters: [{ name: 'CSV', extensions: ['csv', 'txt', 'CSV'] }]
 			});
-		} catch (e) {
-			feedback = e instanceof Error && e.message ? e.message : CSV_UNREADABLE;
+		} catch {
+			feedback = CSV_UNREADABLE;
 			return;
 		}
 		if (typeof path !== 'string') return;
@@ -172,7 +181,7 @@
 	const thClass = 'eyebrow px-2 py-2 text-left text-vault-muted';
 </script>
 
-<Modal bind:open eyebrow="CSV import" title="Import expenses" size="wide" onclose={reset}>
+<Modal bind:open eyebrow="CSV import" title="Import expenses" size="wide" dismissible={!importing} onclose={reset}>
 	{#snippet children()}
 		<div class="mt-5 flex flex-col gap-4">
 			{#if !hasReview}

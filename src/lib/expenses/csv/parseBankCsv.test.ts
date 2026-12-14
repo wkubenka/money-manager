@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CSV_EMPTY, CSV_NO_COLUMNS, parseBankCsv, splitCsv, type ParsedCsv } from './parseBankCsv';
+import { CSV_BAD_QUOTES, CSV_EMPTY, CSV_NO_COLUMNS, parseBankCsv, splitCsv, type ParsedCsv } from './parseBankCsv';
 
 const FIXTURES = resolve(process.cwd(), 'src/lib/expenses/fixtures');
 const golden = JSON.parse(readFileSync(join(FIXTURES, 'expenses-csv.golden.json'), 'utf8')) as {
@@ -196,9 +196,44 @@ describe('known differences from fgetcsv', () => {
 		expect(splitCsv('"a\\"b",c')).toEqual([['a\\"b', 'c']]);
 	});
 
+	it('refuses a file with a backslash-escaped quote', async () => {
+		expect(await parseBankCsv('Date,Description,Amount\n2026-02-01,"a\\"b",5.50\n')).toEqual({
+			ok: false,
+			feedback: CSV_BAD_QUOTES
+		});
+	});
+
 	it('keeps spaces before an opening quote', () => {
 		// fgetcsv drops the spaces and reads "y" as quoted.
 		expect(splitCsv('x, "y"')).toEqual([['x', ' "y"']]);
+	});
+
+	it('still parses a file with a space before an opening quote', async () => {
+		const p = await ok('Date,Description,Amount\n2026-02-01, "Corner Cafe",5.50\n');
+		expect(p.rows).toHaveLength(1);
+		expect(p.rows[0].cents).toBe(550);
+	});
+
+	it('a stray quote refuses the file', async () => {
+		const text = [
+			'Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit',
+			'2026-02-01,2026-02-02,1234,Corner Cafe,Dining,5.50,',
+			'2026-02-03,2026-02-04,1234,"BIG" SALE STORE,Shopping,20.00,',
+			'2026-02-05,2026-02-06,1234,Gas Stop,Gas,30.00,',
+			''
+		].join('\n');
+		expect(await parseBankCsv(text)).toEqual({ ok: false, feedback: CSV_BAD_QUOTES });
+	});
+
+	it('an unclosed quote in a Citi-layout file refuses the file', async () => {
+		const text = [
+			'Status,Date,Description,Debit,Credit',
+			'Cleared,12/01/2026,Corner Cafe,5.50,',
+			'Cleared,12/02/2026,"Unclosed Store,20.00,',
+			'Cleared,12/03/2026,Gas Stop,30.00,',
+			''
+		].join('\n');
+		expect(await parseBankCsv(text)).toEqual({ ok: false, feedback: CSV_BAD_QUOTES });
 	});
 });
 

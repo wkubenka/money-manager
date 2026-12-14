@@ -405,17 +405,19 @@
 	{#if shown.kind === 'account'}
 		{@const account = data.accounts.find((a) => a.id === shown.id)}
 		{#if account}
-			<ImportModal
-				bind:open={importOpen}
-				{db}
-				accountId={account.id}
-				accountName={account.name}
-				editable={$editable}
-				onimported={async (skipped) => {
-					skippedAtImport = skipped > 0 ? skippedAtImportText(skipped) : null;
-					await q.refresh();
-				}}
-			/>
+			{#key account.id}
+				<ImportModal
+					bind:open={importOpen}
+					{db}
+					accountId={account.id}
+					accountName={account.name}
+					editable={$editable}
+					onimported={async (skipped) => {
+						skippedAtImport = skipped > 0 ? skippedAtImportText(skipped) : null;
+						await q.refresh();
+					}}
+				/>
+			{/key}
 		{/if}
 	{/if}
 	<DeleteAccountModal bind:open={confirmingDelete} editable={$editable} {busy} onconfirm={deleteAccount} />

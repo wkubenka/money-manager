@@ -41,9 +41,9 @@ Old-app logic (`CsvExpenseImporter::parse` on `main`) was run on each file witho
 
 | Bank | Layout | Reference number | Old logic imports |
 |---|---|---|---|
-| Capital One | `Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit`; LF; no quotes; dates `2026-12-06`; trailing blank line; credits in Credit with Debit empty | hash (no reference column) | 4 of 6 rows (2 credits skip as zero) |
-| Citi | `Status,Date,Description,Debit,Credit,Member Name`; LF; descriptions quoted; dates `12/09/2026`; all rows `Cleared`; credits negative in Credit with Debit empty; one pair of identical rows | hash; the identical pair gets occurrences 1 and 2 | 102 of 105 |
-| Desert Financial | 14 columns, every field quoted, CRLF; `Posting Date` like `12/9/2026` (day often not padded); signed `Amount` with 5 decimals; commas inside quoted fields | the bank's `Reference Number` (10 digits, none empty, none with a leading zero) | 21 of 31 (10 credits skip because the file has negative amounts) |
+| Capital One | `Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit`; LF; no quotes; dates `YYYY-MM-DD`; trailing blank line; credits in Credit with Debit empty | hash (no reference column) | 4 of 6 rows (2 credits skip as zero) |
+| Citi | `Status,Date,Description,Debit,Credit,Member Name`; LF; descriptions quoted; dates `MM/DD/YYYY`; all rows `Cleared`; credits negative in Credit with Debit empty; one pair of identical rows | hash; the identical pair gets occurrences 1 and 2 | 102 of 105 |
+| Desert Financial | 14 columns, every field quoted, CRLF; `Posting Date` like `M/D/YYYY` (day often not padded); signed `Amount` with 5 decimals; commas inside quoted fields | the bank's `Reference Number` (10 digits, none empty, none with a leading zero) | 21 of 31 (10 credits skip because the file has negative amounts) |
 
 Desert's `Posting Status` column is not detected as a status column (the old match is exact on `status`), so Desert rows are never filtered by status. That is the old behavior and stays.
 

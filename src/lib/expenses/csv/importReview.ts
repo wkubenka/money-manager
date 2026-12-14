@@ -7,6 +7,8 @@ import type { CsvRow, ParsedCsv } from './parseBankCsv';
 
 export const ALREADY_IMPORTED = 'All transactions in this file have already been imported.';
 
+export const NO_TRANSACTIONS = 'No transactions were found in this file.';
+
 export interface NewImportRow extends CsvRow {
 	category: SpendingCategory | null;
 }
@@ -79,7 +81,9 @@ export async function buildReview(
 
 	let feedback: string | null = null;
 	if (parsed.unreadableDates > 0) feedback = unreadableDatesText(parsed.unreadableDates);
-	else if (newRows.length === 0 && matches.length === 0 && parsed.passedFilters > 0) feedback = ALREADY_IMPORTED;
+	else if (newRows.length === 0 && matches.length === 0) {
+		feedback = parsed.passedFilters > 0 ? ALREADY_IMPORTED : NO_TRANSACTIONS;
+	}
 	return { newRows, matches, feedback };
 }
 

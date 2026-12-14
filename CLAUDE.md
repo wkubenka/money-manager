@@ -51,8 +51,8 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/profile/` — the single-row profile (birthday, retirement age, return, withdrawal rate), retirement projection and form validation, and the retirement card and editor
 - `src/lib/debt/` — the debt payoff calculator (snowball and avalanche)
 - `src/lib/dashboard/` — the Dashboard's data access and view models, and its hero, Spending Plan, Critical Numbers and Recent Expenses cards
-- `src/lib/expenses/` — expenses and accounts data access, lists and totals, form checks, page data and view text, and the page components (tabs, account header, add form, list, rows, modals)
-- `src/lib/expenses/csv/` — bank CSV splitting and parsing (Papa Parse), PHP-compatible amount, trim and date helpers, reference numbers (xxh128 via hash-wasm), review and import, reading the file, and the import modal's helpers
+- `src/lib/expenses/` — expenses and accounts data access, lists and totals, form checks, page data and view text, and the page components (tabs, month summary card, first-account card, account header, add form, list, rows, the import modal and the other modals)
+- `src/lib/expenses/csv/` — bank CSV splitting and parsing (Papa Parse), PHP-compatible amount, trim and date helpers, reference numbers (xxh128 via hash-wasm), review and import, reading the file (size check, UTF-8 decode, drag detection)
 - `src/lib/visions/` — Rich Life Vision data access (visions and categories, reordering) and its category card and sortable list
 - `src/lib/forms/` — shared form field validation (name length, required and optional amounts, `TOO_LARGE`)
 - `src/lib/format/{phpMath,dates}.ts` — PHP-compatible `round`, `number_format` and decimal casts, and calendar-date helpers (age, month bounds and labels) matching the old app

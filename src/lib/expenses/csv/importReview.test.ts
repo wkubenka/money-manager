@@ -4,7 +4,7 @@ import type { NodeDbDriver } from '../../testing/nodeDriver';
 import { addExpenseAccount } from '../expenseAccounts';
 import { ACCOUNT_GONE, ExpenseRuleError, type ExpenseRow } from '../expenses';
 import { unreadableDatesText } from '../expensesView';
-import { ALREADY_IMPORTED, buildReview, importReviewed, type ImportMatch, type NewImportRow } from './importReview';
+import { ALREADY_IMPORTED, NO_TRANSACTIONS, buildReview, importReviewed, type ImportMatch, type NewImportRow } from './importReview';
 import type { CsvRow, ParsedCsv } from './parseBankCsv';
 
 let db: NodeDbDriver;
@@ -103,8 +103,8 @@ describe('buildReview', () => {
 	});
 
 	it('the pool is in id order', async () => {
-		const first = await hand(acct, 'First', 550, '2026-03-01');
-		const second = await hand(acct, 'Second', 550, '2025-01-01');
+		const first = await hand(acct, 'First', 550, '2025-01-01');
+		const second = await hand(acct, 'Second', 550, '2026-03-01');
 		const review = await buildReview(db, acct, parsed([csvRow('A', 550, 'a'), csvRow('B', 550, 'b')]));
 		expect(review.matches.map((m) => m.expenseId)).toEqual([first, second]);
 		expect(review.matches.map((m) => m.csvMerchant)).toEqual(['A', 'B']);
@@ -172,9 +172,16 @@ describe('buildReview', () => {
 		expect(review.feedback).toBe(unreadableDatesText(2));
 	});
 
-	it('a header-only file has no feedback', async () => {
+	it('a header-only file says no transactions were found', async () => {
 		const review = await buildReview(db, acct, parsed([], { passedFilters: 0 }));
-		expect(review).toEqual({ newRows: [], matches: [], feedback: null });
+		expect(review).toEqual({ newRows: [], matches: [], feedback: NO_TRANSACTIONS });
+	});
+
+	it('a file whose rows were all filtered out says no transactions were found', async () => {
+		// For example an all-Pending Citi file: nothing passes the status filter.
+		const review = await buildReview(db, acct, parsed([], { passedFilters: 0, unreadableDates: 0 }));
+		expect(review.feedback).toBe(NO_TRANSACTIONS);
+		expect(review.feedback).not.toBe(ALREADY_IMPORTED);
 	});
 
 	it('never writes', async () => {

@@ -185,7 +185,7 @@
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger
 						{disabled}
-						aria-label="Change category"
+						aria-label="Change category, {CATEGORY[expense.category].label}"
 						class="cursor-pointer rounded-[5px] px-[9px] py-1 text-[10px] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
 						style={chip(color)}
 					>
