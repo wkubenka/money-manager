@@ -1,0 +1,46 @@
+# Expenses and CSV import (Phase 3, plan 3): decisions and follow-ups
+
+Recorded while executing `docs/superpowers/plans/2026-12-14-expenses-csv-import.md` (branch `phase3-expenses`).
+
+## Decisions made during execution
+
+Each says what was decided, why, and what it costs if wrong.
+
+1. [Pre-flight] Ruling: the parity script writes non-finite floats as the strings "INF", "-INF" and "NAN", and the TypeScript test maps them back. PHP's `json_encode` fails on INF (and `floatCast('1e309')` is INF), so the golden would otherwise be empty. Cost if wrong: a small mapping.
+2. [Pre-flight] Ruling: the `cents` goldens are compared only for inputs whose PHP float times 100 is below 2^53 in magnitude. Beyond that PHP's `(int)` cast and `intRound` can differ, and the importer skips such rows as unsafe anyway. Cost if wrong: nothing for real amounts (below about $90 trillion).
+3. [Pre-flight] Ruling: text that is empty after stripping the BOM is `CSV_EMPTY` whatever Papa Parse returns for it (it may return `[[""]]` for an empty string). This matches `fgetcsv` returning false on an empty file. Cost if wrong: nothing.
+4. [Pre-flight] Ruling: the test "keeps a BOM for splitCsv to strip" became "a BOM never reaches the header". `TextDecoder` strips a BOM by default, which is fine. Cost if wrong: nothing.
+5. [Task 3] Ruling: the expense edit form pre-fills the amount with `numberFormat(cents / 100, 2)` without commas, as the account form does, instead of `centsToInput`. `centsToInput` gives `1234.5` and the brief's own test needs `1234.50`; the old app pre-filled two decimals. Cost if wrong: nothing.
+6. [Task 6] Ruling: "Load more" stays enabled in read-only mode. The design and the plan's constraints disable only the create, edit, delete, categorize, rename, account and import controls, and say "data still shows". Paging is a read, and the brief's "every control here" overreached. Cost if wrong: one `disabled` attribute.
+7. [Task 7] Ruling: `.gitattributes` gets `src/lib/expenses/fixtures/*.csv -text`, and the fixtures were re-added so their bytes are committed exactly (CRLF in one, a trailing blank line in another, UTF-8 in the third). The repo's `* text=auto eol=lf` had stored the CRLF fixture as LF. The brief requires CRLF and the real export is CRLF, so the parser's CRLF path has to be pinned on every checkout. Cost if wrong: one `.gitattributes` line.
+8. [Task 9] Ruling: the parser trims the date cell with the PHP-compatible trim before reading it. `Carbon::parse` accepted surrounding whitespace and the design is silent. Cost if wrong: nothing for the three banks, whose dates aren't padded.
+9. [Task 9] Ruling: the real-exports test never prints field values on failure. It collects mismatches as "file, row index, field name" strings plus counts and asserts that list is empty, and its error paths (child-process stderr, JSON parse errors, read and parse throws) are scrubbed too. The repo is public and failure output lands in logs. Cost if wrong: nothing. The author's three real exports matched the PHP parser row for row.
+10. [Task 12] Ruling: Task 12 was split. Steps 2 and 3 (the directory map, this note, the suites) came first as Task 12a, then the final whole-branch review and its fixes, then the hand test with the author on the reviewed code. The hand test needs the author and should run once, on the final code. Cost if wrong: one extra small docs commit.
+
+## Checked during execution
+
+Gaps raised while writing or reviewing, then confirmed not to be gaps.
+
+- [Task 2] The `SPENDING_CASES` order and the `monthBounds` shape were confirmed against `category.ts` and `dates.ts`.
+- [Task 10] `db.rs` `transaction()` pushes one result per statement in order and returns early on an error before `tx.commit()`, so rusqlite rolls back on drop. A failed import statement leaves nothing written.
+- [Task 11] `files.rs` `read_text` is `fs::read_to_string(path).ok()`, which fails on invalid UTF-8 and gives null. A non-UTF-8 file chosen with Browse is therefore reported as unreadable, as the design's difference 5 says.
+
+## Deferred follow-ups
+
+Minor findings from the task reviews that were not fixed on this branch.
+
+- [Task 1] account errors live in `expenses.ts` as the brief said; the tie test shares one `it()`; deletes are silent no-ops on missing rows.
+- [Task 2] `expenseTotals` runs six sequential reads with no shared snapshot; no test for the `id DESC` tie-break within a date; `monthYearLabel` has no guard for a malformed month (hand-edited file only); no test for a non-case category in the history total (the code handles it).
+- [Task 3] the long-merchant test checks only `ok === false`, not `errors.merchant === TOO_LONG`, and has no 255/256 boundary; `Number(accountId)` accepts `'3.0'` and `'1e0'` (the input is a select).
+- [Task 4] `TabItem` has no category or color, so the page reads `CATEGORY[tab.category].color` for the category label; no test for the selected Uncategorized tab at count 0 (no tab shows, as in the old app); the `pageData` fallback test checks only the tab, not the totals or count.
+- [Task 5] `deleteAccount` closes the modal and jumps to All even when `removeExpenseAccount` failed inside `attempt`; renaming can stay true after the account vanishes (the tab falls back to All); the category label tab is a focusable button with no action (the old one is also a button); `AddExpenseForm`'s `let category = null` relies on evolving-let narrowing.
+- [Task 6] Escape cancels a row edit (unrequested, harmless); the row's root `overflow-hidden` is on every row and may clip focus rings, though it is only needed while fading; the `+page.svelte` import order puts the category import between expenses imports; if `q.refresh()` throws in `categorize`, `fadingId` stays set and the row stays hidden (a `try/finally` would fix it).
+- [Task 7] the `cents` golden for `9999999999999999999` is PHP's 64-bit wrap and `JSON.parse` loses its precision (covered by decision 2, not compared); the fixtures have no unreadable-date or BOM rows (those are deliberate TypeScript-side differences, so PHP is no oracle).
+- [Task 8] no tests pin `phpFloat` on non-golden inputs (leading `\n\v\f\t`, trailing whitespace, `-.5`, 400 digits, denormals); the reviewer checked 25 such cases against PHP by hand.
+- [Task 9] no test that skipped credit and zero rows don't advance the occurrence counter (arguably unreachable, since the same key can't be both).
+- [Task 10] the pool-order test can't tell `ORDER BY id` from `date DESC` (make the id and date orders disagree); the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
+- [Task 11] `load()`'s catch shows a raw `e.message` in the amber box (a dropped directory gives a browser string), so read errors should show `CSV_UNREADABLE`; `+layout.svelte` imports `isFileDrag` from a feature folder; Escape during a running import closes the modal (the write still completes, with no feedback in the modal); `dragleave` over child spans flickers the highlight; switching account A to B and clicking A's Import within one reload opens the modal for B (narrow race).
+
+## Hand test
+
+To do: run with the author after the final review.
