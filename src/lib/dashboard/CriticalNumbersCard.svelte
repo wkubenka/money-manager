@@ -9,9 +9,9 @@
 	import { saveEmergencyFundMonths, type Profile } from '../profile/profile';
 	import { checkEmergencyFundMonths } from '../profile/profileForm';
 	import { commitQueue } from '../ui/commitQueue';
-	import { focusLeft, shown } from '../ui/focusLatch';
+	import { focusLeft } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
-	import { debtFreeView, emergencyFundView, retirementPrompt, retirementView } from './dashboardView';
+	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
 
 	let {
 		accounts,
@@ -36,11 +36,12 @@
 	const db = getSession().pinnedDb();
 	const fund = $derived(emergencyFundView(accounts, plan, profile.emergencyFundMonths));
 	const debt = $derived(debtFreeView(accounts, plan, today));
-	const retirement = $derived(retirementView(profile, categoryTotals(accounts).investments, plan, today));
-	// The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. It also
-	// stays while a field shows an error.
-	const editorShown = $derived(shown(retirement.editorVisible, focusInEditor, editorInvalid));
-	const prompt = $derived(retirementPrompt(editorShown));
+	const retirement = $derived(
+		retirementView(profile, categoryTotals(accounts).investments, plan, today, {
+			focusInside: focusInEditor,
+			showingErrors: editorInvalid
+		})
+	);
 
 	// The emergency fund goal: click (or Enter/Space) opens a number input that commits on `change`.
 	let goalOpen = $state(false);
@@ -223,20 +224,20 @@
 					<span class="text-[10px] text-vault-muted">{retirement.card.ageText}</span>
 				</div>
 			</a>
-		{:else if prompt.href}
-			<a href={prompt.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
+		{:else if retirement.card.href}
+			<a href={retirement.card.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
 				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
-				<div class="text-[12px] text-vault-muted">{prompt.text}</div>
+				<div class="text-[12px] text-vault-muted">{retirement.card.text}</div>
 			</a>
 		{:else}
 			<div class="py-3.5">
 				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
-				<div class="text-[12px] text-vault-muted">{prompt.text}</div>
+				<div class="text-[12px] text-vault-muted">{retirement.card.text}</div>
 			</div>
 		{/if}
 	</div>
 
-	{#if editorShown}
+	{#if retirement.editorShown}
 		<div
 			bind:this={editorBox}
 			onfocusin={() => (focusInEditor = true)}

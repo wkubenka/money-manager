@@ -10,6 +10,7 @@ import { dashboardProjection } from '../profile/retirement';
 import { CATEGORY, SPENDING_CASES, type SpendingCategory } from '../spending/category';
 import { categoryPercent, categoryTotal } from '../spending/planMath';
 import type { Plan } from '../spending/plans';
+import { shown } from '../ui/focusLatch';
 import type { RecentExpense } from './dashboardData';
 
 export function uncategorizedNudge(count: number): string | null {
@@ -137,22 +138,39 @@ export function debtFreeView(
 	};
 }
 
+/**
+ * The rules show the editor only without a birthday. It also stays up while focus is in it (after the birthday saves
+ * and the rules hide it) and while a field shows an error. When retirement can't project, the prompt points at the
+ * editor while it shows, and otherwise at Net Worth, where the settings always are.
+ */
 export function retirementView(
 	profile: Profile,
 	investedCents: number,
 	plan: Plan | null,
-	today: Ymd
+	today: Ymd,
+	editor: { focusInside: boolean; showingErrors: boolean } = { focusInside: false, showingErrors: false }
 ): {
-	editorVisible: boolean;
+	editorShown: boolean;
 	card:
 		| { kind: 'projection'; projectedText: string; ageText: string; safeText: string | null }
-		| { kind: 'prompt' };
+		| { kind: 'prompt'; text: string; href: string | null };
 } {
-	const editorVisible = !profile.dateOfBirth;
+	const editorShown = shown(!profile.dateOfBirth, editor.focusInside, editor.showingErrors);
 	const projection = dashboardProjection(profile, investedCents, plan, today);
-	if (!projection) return { editorVisible, card: { kind: 'prompt' } };
+	if (!projection) {
+		return {
+			editorShown,
+			card: editorShown
+				? { kind: 'prompt', text: 'Set your birthday and retirement age below.', href: null }
+				: {
+						kind: 'prompt',
+						text: 'Set your birthday and retirement age on the Net Worth page.',
+						href: '/net-worth'
+					}
+		};
+	}
 	return {
-		editorVisible,
+		editorShown,
 		card: {
 			kind: 'projection',
 			projectedText: rawDollars(projection.projectedCents),
@@ -162,16 +180,6 @@ export function retirementView(
 				: null
 		}
 	};
-}
-
-/**
- * The text when retirement can't project. The editor shows below only without a birthday (or while focus or an
- * error keeps it), so otherwise the prompt points at Net Worth, where the settings always are.
- */
-export function retirementPrompt(editorShown: boolean): { text: string; href: string | null } {
-	return editorShown
-		? { text: 'Set your birthday and retirement age below.', href: null }
-		: { text: 'Set your birthday and retirement age on the Net Worth page.', href: '/net-worth' };
 }
 
 export function recentExpenseRows(expenses: RecentExpense[]): {
