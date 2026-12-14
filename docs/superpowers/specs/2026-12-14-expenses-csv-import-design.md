@@ -59,8 +59,11 @@ With C, the parse rules, matching and import are pure TypeScript, tested in Vite
 
 ### Choosing and reading the file
 
-- The Import modal's "Choose a CSV file" button opens the native Open dialog (`@tauri-apps/plugin-dialog`, already used by `src/lib/app/fileActions.ts`), filtered to `.csv` and `.txt`. *(My call: the old app's drag-and-drop isn't kept. Tauri catches file drops before the page sees them, and the button covers the need.)*
-- Read with `FileStore.readText`. It returns null for a file that is missing or isn't UTF-8; show "Could not read the file." (old copy). *(My call: the old app hashed raw bytes, so a non-UTF-8 file would have worked there. The author's three banks export plain ASCII.)*
+- The Import modal's drop zone works both ways, as in the old app ("Choose a CSV file", "Drag and drop or click to browse"):
+  - Clicking opens the native Open dialog (`@tauri-apps/plugin-dialog`, already used by `src/lib/app/fileActions.ts`), filtered to `.csv` and `.txt`, and reads the file with `FileStore.readText`.
+  - Dropping a file on the zone reads the dropped `File` in the page. That works because `tauri.conf.json` sets `"dragDropEnabled": false` (for plan-item reordering), so drops reach the page. Decode its bytes with `new TextDecoder('utf-8', { fatal: true })`, so a non-UTF-8 file fails the same way on both paths.
+  - Files dropped anywhere else on the page are ignored, so the webview never loads one in place of the app.
+- A file that is missing or isn't UTF-8 (`readText` returns null; the decoder throws) shows "Could not read the file." (old copy). *(My call: the old app hashed raw bytes, so a non-UTF-8 file would have worked there. The author's three banks export plain ASCII.)*
 - Refuse files over 2 MB, as the old app did (`max:2048` KB), with a message. *(Copy is the builder's.)*
 
 ### Splitting rows
@@ -107,10 +110,11 @@ Dates don't feed the codes (the key is the raw fields), so this choice can't cre
 
 ### Review and import
 
-- Opening Import on an account tab imports into that account; elsewhere the modal asks for the account first, as before.
+- Import CSV appears only on an account tab, as in the old page, and imports into that account. The old modal's account picker could never be reached (Import was only offered on account tabs), so it isn't ported.
 - After reading: matched rows ("Your entry" against "CSV transaction") and new rows, **all ticked by default**, with the old counts line (":matchCount matched, :newCount new transactions found." and its two variants) and "Import :count expenses".
 - Feedback: "All transactions in this file have already been imported." when nothing is left to show and some rows passed steps 2–3, as before. When rows were skipped for unreadable dates, show the date message instead, so it never claims they were imported.
 - Importing creates each ticked new row in the account (`is_imported = 1`, its reference number, its guessed category or NULL) and sets each ticked match to `is_imported = 1` with the row's reference number. Everything goes in one `db.transaction(...)`, so a failure leaves nothing half-imported. *(My call: the old app didn't use a transaction.)*
+- The file can reload while the review is open: the lock is released while the app is idle, so the other Mac can save in between. At import time, check again. Skip a new row whose reference number is now stored in the account, and skip a match whose expense is gone or no longer hand-entered. *(My call.)*
 
 ### The page
 
@@ -120,7 +124,7 @@ Same behavior, copy and layout as the old `resources/views/pages/expenses/⚡ind
 - An account tab shows the account name, Import CSV, and an actions menu (Rename account, Delete account; deleting asks "Delete this account and all its expenses?" and cascades).
 - No accounts yet: the "Get started" card that creates the first account.
 - Totals for the tab: this month's total, per-category totals for this month, and earlier months (`F Y` label, total, categories over zero).
-- Add expense: account, date, merchant, category (required), amount. Leaving the merchant field fills the category from the latest expense with that merchant, if the category is still empty.
+- Add expense: account, date, merchant, category (required), amount. Leaving the merchant field fills the category from the latest expense with that merchant, if the category is still empty. It skips uncategorized expenses, as the import's guess does. *(My call: the old code read the latest expense even when it had no category, and crashed.)*
 - List: newest date first, then newest id; 25 at a time with more on demand. Inline edit of merchant, amount, category, date and account; delete with confirmation.
 - Uncategorized tab: one-click category buttons. When other uncategorized expenses share the merchant, offer "Categorize similar expenses?" with "Categorize all" and "No thanks".
 
@@ -137,7 +141,7 @@ The exact rules, copy and empty states get written into a parity reference (`doc
 ## Testing
 
 - **Unit tests (Vitest):** every parse rule above with small inline CSV text; the PHP `(float)` cast and `trim`; dates; matching and the category guess against the better-sqlite3 test driver; import writes and the transaction. The old Pest tests (`ImportExpensesTest`, `ManageExpensesTest`, `ManageExpenseAccountsTest`) are ported case by case.
-- **Golden fixtures in git:** made-up files in each bank's exact layout under `src/lib/expenses/fixtures/`: the same headers, quoting, line endings, date style, trailing blank line and credit style, with invented merchants, amounts, card digits and member name. Between them they include an identical pair, a pending Citi row, commas and a `""` inside quoted fields, unpadded days, and a BOM file. A PHP script, `scripts/parity/expenses-csv.php`, holds a database-free copy of the old `parse` (as the other parity scripts copy their formulas) and writes `expected.json`: detected columns, feedback, and each surviving row's date, merchant, cents and reference number. The TypeScript parser must produce the same.
+- **Golden fixtures in git:** made-up files in each bank's exact layout under `src/lib/expenses/fixtures/`: the same headers, quoting, line endings, date style, trailing blank line and credit style, with invented merchants, amounts, card digits and member name. Between them they include an identical pair, a pending Citi row, commas and a `""` inside quoted fields, and unpadded days. A file with a BOM gets its own unit test instead, because stripping the BOM is a deliberate difference from PHP: in Citi's layout PHP would miss `Status`, and in Capital One's it would read `Posted Date`. A PHP script, `scripts/parity/expenses-csv.php`, holds a database-free copy of the old `parse` (as the other parity scripts copy their formulas) and writes `expected.json`: detected columns, feedback, and each surviving row's date, merchant, cents and reference number. The TypeScript parser must produce the same.
 - **The author's real exports, never in git:** a local-only test reads the folder named by `ASTUTE_BANK_CSV_DIR`, runs the same PHP script on it (`PHP_BIN`, default `/usr/local/opt/php@8.3/bin/php`), and compares in memory, writing nothing. It is skipped when the variable is unset, so CI skips it. Run it as `ASTUTE_BANK_CSV_DIR=~/Downloads/Examples npm test`.
 - **Hand test in the dev app:** import each real export into a scratch file and check the counts above (4, 102, 21) and that a second import of the same file shows the "already imported" message. Also confirm `hash-wasm` runs in the Tauri webview (the app has no CSP today; a future CSP would need `'wasm-unsafe-eval'`).
 - **Acceptance check by the author:** import a recent export from each bank into a copy of their real file (made with Save As) and confirm that rows they already imported in the old app don't appear as new.
