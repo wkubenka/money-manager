@@ -58,11 +58,19 @@
 	let importOpen = $state(false);
 	let skippedAtImport = $state<string | null>(null);
 
+	// The modal is mounted only on an account tab. If that account vanishes (another Mac deleted it) the page
+	// falls back to All without selectTab, so close the modal here or it would reopen on the next account tab.
+	$effect(() => {
+		const shown = data?.tab;
+		if (shown?.kind !== 'account' || !data?.accounts.some((a) => a.id === shown.id)) importOpen = false;
+	});
+
 	/** Every tab change goes through here: it resets paging and closes an open rename or row edit. */
 	async function selectTab(next: ExpenseTab) {
 		tab = next;
 		limit = PAGE_SIZE;
 		skippedAtImport = null;
+		importOpen = false;
 		cancelRename();
 		editingId = null;
 		await q.refresh();
