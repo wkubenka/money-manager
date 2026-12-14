@@ -8,7 +8,7 @@ import { MAX_ITEMS_PER_CATEGORY, MAX_PLANS } from '../spending/plans';
 import { openMigratedDb } from '../testing/migratedDb';
 import type { NodeDbDriver } from '../testing/nodeDriver';
 // Schema SQL without its layout, so the document can lay statements out for reading.
-import { normalizeSql } from '../testing/schemaSql';
+import { normalizeSql, selectRows } from '../testing/schemaSql';
 import { APPLICATION_ID, SCHEMA_VERSION } from './schema';
 import { STALE_TEMP_MS } from './session';
 import { DEFAULT_TIMINGS } from './sessionTypes';
@@ -118,9 +118,7 @@ async function describeDatabase(query: Query) {
     const columns = (await query('SELECT name FROM pragma_table_info(?) ORDER BY cid', [object.name]))
       .map((c) => String(c.name))
       .filter((name) => name !== 'created_at' && name !== 'updated_at');
-    rows[String(object.name)] = await query(
-      `SELECT ${columns.map((c) => `"${c}"`).join(', ')} FROM "${object.name}" ORDER BY rowid`,
-    );
+    rows[String(object.name)] = await query(selectRows(String(object.name), columns));
   }
   const [version] = await query('PRAGMA user_version');
   const [application] = await query('PRAGMA application_id');
