@@ -86,14 +86,16 @@ export async function expenseTotals(db: Db, tab: ExpenseTab, today: Ymd): Promis
 	);
 	const byMonth = new Map<string, MonthHistory>();
 	for (const row of historyRows) {
-		if (!(SPENDING_CASES as readonly string[]).includes(row.category) || row.total <= 0) continue;
 		let entry = byMonth.get(row.month);
 		if (!entry) {
 			entry = { month: row.month, label: monthYearLabel(row.month), total: 0, categories: {} };
 			byMonth.set(row.month, entry);
 		}
-		entry.categories[row.category] = row.total;
+		// The month's total is every non-ignored row; only the per-case entries are kept when above 0.
 		entry.total += row.total;
+		if ((SPENDING_CASES as readonly string[]).includes(row.category) && row.total > 0) {
+			entry.categories[row.category] = row.total;
+		}
 	}
 
 	return {

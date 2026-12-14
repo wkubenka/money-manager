@@ -108,6 +108,17 @@ describe('expenseTotals', () => {
 		]);
 	});
 
+	it('history keeps the full total when a case is negative or no case is positive', async () => {
+		await raw(acct, 'fixed_costs', '2026-02-06', 5000);
+		await raw(acct, 'savings', '2026-02-07', -200);
+		await raw(acct, 'guilt_free', '2026-01-06', -300);
+		await raw(acct, 'fixed_costs', '2026-01-07', 0);
+		expect((await expenseTotals(db, all, TODAY)).history).toEqual([
+			{ month: '2026-02', label: 'February 2026', total: 4800, categories: { fixed_costs: 5000 } },
+			{ month: '2026-01', label: 'January 2026', total: -300, categories: {} }
+		]);
+	});
+
 	it('month edges', async () => {
 		await raw(acct, 'fixed_costs', '2026-03-01', 100);
 		await raw(acct, 'fixed_costs', '2026-03-31', 200);
