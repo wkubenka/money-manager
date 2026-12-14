@@ -69,6 +69,19 @@ export function monthDayLabel(date: Ymd): string {
 	return `${MONTHS[m - 1].slice(0, 3)} ${d}`;
 }
 
+/** Carbon `format('F Y')` for a `YYYY-MM` month, e.g. `November 2026`. */
+export function monthYearLabel(month: string): string {
+	const [y, m] = month.split('-').map(Number);
+	return `${MONTHS[m - 1]} ${y}`;
+}
+
+/** Carbon `format('M j, Y')`, e.g. `Feb 10, 2026`; a value that isn't a real date shows as stored. */
+export function expenseDateLabel(date: Ymd): string {
+	if (!isYmd(date)) return date;
+	const { y, m, d } = parts(date);
+	return `${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
+}
+
 /** Carbon `addMonthsNoOverflow` then `format('M Y')`, e.g. `Mar 2029`. */
 export function monthYearAfter(today: Ymd, months: number): string {
 	const { y, m } = parts(today);
