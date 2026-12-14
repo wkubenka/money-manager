@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Profile } from './profile';
-import { checkEmergencyFundMonths, commitAction, retirementFields, validateRetirement } from './profileForm';
+import type { Profile, RetirementSettings } from './profile';
+import {
+	checkEmergencyFundMonths,
+	commitAction,
+	refillDraft,
+	retirementCommits,
+	retirementFields,
+	validateRetirement,
+	type RetirementFields
+} from './profileForm';
 
 const TODAY = '2026-12-11';
 const fields = (o = {}) => ({
@@ -56,6 +64,15 @@ describe('retirement settings form', () => {
 			expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a date before today.' } });
 		}
 		expect(validateRetirement(fields({ dateOfBirth: '2026-12-10' }), TODAY).ok).toBe(true);
+	});
+
+	it('a partly filled birthday is refused, though its value is as empty as a cleared one', () => {
+		const r = validateRetirement(fields({ dateOfBirth: '' }), TODAY, { birthdayIncomplete: true });
+		expect(r).toEqual({ ok: false, errors: { dateOfBirth: 'Enter a complete date.' } });
+		expect(validateRetirement(fields({ dateOfBirth: '' }), TODAY, { birthdayIncomplete: false })).toEqual({
+			ok: true,
+			values: { dateOfBirth: null, retirementAge: 65, expectedReturn: 7, withdrawalRate: 4 }
+		});
 	});
 
 	it('blank fields save as null', () => {
@@ -124,5 +141,117 @@ describe('commitAction', () => {
 		const saved = fields();
 		expect(commitAction(fields({ withdrawalRate: '5' }), saved)).toBe('save');
 		expect(commitAction(fields({ withdrawalRate: '4' }), saved)).toBe('skip');
+	});
+});
+
+describe('refillDraft', () => {
+	it('takes the reloaded value for each field nobody typed in, and keeps the typed ones', () => {
+		const filled = fields();
+		const draft = fields({ retirementAge: '60' });
+		const reloaded = fields({ expectedReturn: '6.5', retirementAge: '67', dateOfBirth: '1990-01-01' });
+		expect(refillDraft(draft, filled, reloaded)).toEqual({
+			dateOfBirth: '1990-01-01',
+			retirementAge: '60',
+			expectedReturn: '6.5',
+			withdrawalRate: '4'
+		});
+	});
+
+	it('an untouched draft becomes the reloaded values', () => {
+		const reloaded = fields({ withdrawalRate: '3.5' });
+		expect(refillDraft(fields(), fields(), reloaded)).toEqual(reloaded);
+	});
+
+	it('a cleared field counts as typed in', () => {
+		const draft = fields({ dateOfBirth: '' });
+		expect(refillDraft(draft, fields(), fields({ dateOfBirth: '1980-02-02' })).dateOfBirth).toBe('');
+	});
+});
+
+describe('retirementCommits', () => {
+	/** The editor around `retirementCommits`, with the date control's `badInput` and writability as flags. */
+	function editor(filled: RetirementFields, { canWrite = true } = {}) {
+		const state = { draft: { ...filled }, birthdayIncomplete: false };
+		const writes: RetirementSettings[] = [];
+		const shown: Partial<Record<keyof RetirementFields, string>>[] = [];
+		let reloads = 0;
+		const commits = retirementCommits({
+			filled,
+			getDraft: () => ({ ...state.draft }),
+			setDraft: (next) => (state.draft = next),
+			today: TODAY,
+			birthdayIncomplete: () => state.birthdayIncomplete,
+			canWrite: () => canWrite,
+			showErrors: (errors) => shown.push(errors),
+			write: async (values) => {
+				writes.push(values);
+				return true;
+			},
+			afterSave: () => {
+				reloads++;
+			}
+		});
+		return { state, commits, writes, shown, reloads: () => reloads };
+	}
+
+	it('saves a changed field, then reloads', async () => {
+		const e = editor(fields());
+		e.state.draft.retirementAge = '70';
+		await e.commits.commit();
+		expect(e.writes).toEqual([
+			{ dateOfBirth: '1996-12-11', retirementAge: 70, expectedReturn: 7, withdrawalRate: 4 }
+		]);
+		expect(e.shown).toEqual([{}]);
+		expect(e.reloads()).toBe(1);
+	});
+
+	it('keeps a stored birthday when only part of it is cleared (#16)', async () => {
+		const e = editor(fields());
+		// WebKit reads a date control with its month cleared as ''.
+		e.state.draft.dateOfBirth = '';
+		e.state.birthdayIncomplete = true;
+		await e.commits.commit();
+		expect(e.writes).toEqual([]);
+		expect(e.shown).toEqual([{ dateOfBirth: 'Enter a complete date.' }]);
+	});
+
+	it('says so when a birthday is partly typed and none is stored', async () => {
+		const e = editor(fields({ dateOfBirth: '' }));
+		e.state.birthdayIncomplete = true;
+		await e.commits.commit();
+		expect(e.writes).toEqual([]);
+		expect(e.shown).toEqual([{ dateOfBirth: 'Enter a complete date.' }]);
+	});
+
+	it('saves a fully cleared birthday as none', async () => {
+		const e = editor(fields());
+		e.state.draft.dateOfBirth = '';
+		await e.commits.commit();
+		expect(e.writes).toEqual([
+			{ dateOfBirth: null, retirementAge: 65, expectedReturn: 7, withdrawalRate: 4 }
+		]);
+	});
+
+	it('writes nothing for an unchanged draft, and clears its errors', async () => {
+		const e = editor(fields());
+		await e.commits.commit();
+		expect(e.writes).toEqual([]);
+		expect(e.shown).toEqual([{}]);
+		expect(e.reloads()).toBe(0);
+	});
+
+	it('writes nothing and shows nothing while the file is read-only', async () => {
+		const e = editor(fields(), { canWrite: false });
+		e.state.draft.retirementAge = 'abc';
+		await e.commits.commit();
+		expect(e.writes).toEqual([]);
+		expect(e.shown).toEqual([]);
+	});
+
+	it('a reload refills only the fields nobody typed in (#15)', () => {
+		const e = editor(fields());
+		e.state.draft.retirementAge = '60';
+		e.commits.reload(fields({ retirementAge: '67', expectedReturn: '6.5' }));
+		expect(e.state.draft).toEqual(fields({ retirementAge: '60', expectedReturn: '6.5' }));
 	});
 });

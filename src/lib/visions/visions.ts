@@ -1,4 +1,4 @@
-import type { Db } from '../db/types';
+import type { Db, SqlValue } from '../db/types';
 import { TOO_LONG } from '../forms/fields';
 
 export interface Vision {
@@ -140,14 +140,32 @@ export async function reorderCategories(db: Db, orderedIds: number[]): Promise<v
 	);
 }
 
+/**
+ * The visions in one list, as a WHERE clause. A null categoryId is the uncategorized list, which also holds a vision
+ * whose category is missing (only possible in a file written with foreign keys off), as `loadVisionBoard` shows it.
+ */
+function inList(categoryId: number | null): { where: string; params: SqlValue[] } {
+	return categoryId === null
+		? {
+				where:
+					'(rich_life_vision_category_id IS NULL OR rich_life_vision_category_id NOT IN (SELECT id FROM rich_life_vision_categories))',
+				params: []
+			}
+		: {
+				where: 'rich_life_vision_category_id IN (SELECT id FROM rich_life_vision_categories WHERE id = ?)',
+				params: [categoryId]
+			};
+}
+
 /** A null categoryId is the uncategorized list. */
 export async function addVision(db: Db, categoryId: number | null, text: string): Promise<number> {
+	const list = inList(categoryId);
 	const result = await db.execute(
 		`INSERT INTO rich_life_visions (rich_life_vision_category_id, text, sort_order)
 		SELECT ?, ?,
-			(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM rich_life_visions WHERE rich_life_vision_category_id IS ?)
+			(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM rich_life_visions WHERE ${list.where})
 		WHERE ? IS NULL OR EXISTS (SELECT 1 FROM rich_life_vision_categories WHERE id = ?)`,
-		[categoryId, text, categoryId, categoryId, categoryId]
+		[categoryId, text, ...list.params, categoryId, categoryId]
 	);
 	if (result.rowsAffected === 0) throw new VisionRuleError(CATEGORY_GONE);
 	return result.lastInsertId;
@@ -167,10 +185,8 @@ export async function removeVision(db: Db, id: number): Promise<void> {
 }
 
 export async function reorderVisions(db: Db, categoryId: number | null, orderedIds: number[]): Promise<void> {
-	const rows = await db.select<{ id: number }>(
-		'SELECT id FROM rich_life_visions WHERE rich_life_vision_category_id IS ?',
-		[categoryId]
-	);
+	const list = inList(categoryId);
+	const rows = await db.select<{ id: number }>(`SELECT id FROM rich_life_visions WHERE ${list.where}`, list.params);
 	await checkedReorder(
 		db,
 		'rich_life_visions',

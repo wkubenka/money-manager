@@ -197,7 +197,7 @@
 		<div class="flex items-center gap-2.5">
 			<span class="size-2 rounded-[2px]" style="background: {meta.color};"></span>
 			<div>
-				<div class="font-display text-[16px] font-normal text-vault-text">{meta.label}</div>
+				<h2 class="font-display text-[16px] font-normal text-vault-text">{meta.label}</h2>
 				<div class="text-[10px] text-vault-muted">{meta.description}</div>
 			</div>
 		</div>

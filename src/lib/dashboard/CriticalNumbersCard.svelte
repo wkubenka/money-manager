@@ -8,7 +8,8 @@
 	import RetirementEditor from '../profile/RetirementEditor.svelte';
 	import { saveEmergencyFundMonths, type Profile } from '../profile/profile';
 	import { checkEmergencyFundMonths } from '../profile/profileForm';
-	import { focusLeft, shown } from '../ui/focusLatch';
+	import { commitQueue } from '../ui/commitQueue';
+	import { focusLeft } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
 	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
 
@@ -35,16 +36,32 @@
 	const db = getSession().pinnedDb();
 	const fund = $derived(emergencyFundView(accounts, plan, profile.emergencyFundMonths));
 	const debt = $derived(debtFreeView(accounts, plan, today));
-	const retirement = $derived(retirementView(profile, categoryTotals(accounts).investments, plan, today));
+	const retirement = $derived(
+		retirementView(profile, categoryTotals(accounts).investments, plan, today, {
+			focusInside: focusInEditor,
+			showingErrors: editorInvalid
+		})
+	);
 
 	// The emergency fund goal: click (or Enter/Space) opens a number input that commits on `change`.
 	let goalOpen = $state(false);
 	let goalStart = $state('');
 	// The months being saved, shown until the reload lands.
 	let goalSaving = $state<number | null>(null);
-	// A value committed during a save (arrow keys step and commit), saved once that one is done.
-	let goalNext: number | null = null;
-	let goalBusy = false;
+	// The latest months committed. Arrow keys step and commit, so more can come during a save: the queue saves the
+	// latest once that save is done.
+	let goalWanted = 0;
+	const saveGoalQueue = commitQueue(async () => {
+		if (!editable) return;
+		const months = goalWanted;
+		goalSaving = months;
+		try {
+			await attempt(() => saveEmergencyFundMonths(db, months));
+			await onsaved();
+		} finally {
+			goalSaving = null;
+		}
+	});
 	let refocusGoal = false;
 	let goalInput = $state<HTMLInputElement>();
 	let goalButton = $state<HTMLElement>();
@@ -101,27 +118,13 @@
 			void closeGoal();
 			return;
 		}
-		void saveGoal(months);
+		saveGoal(months);
 	}
 
-	async function saveGoal(months: number) {
+	function saveGoal(months: number) {
 		if (!editable) return;
-		if (goalBusy) {
-			goalNext = months;
-			return;
-		}
-		goalBusy = true;
-		goalSaving = months;
-		try {
-			await attempt(() => saveEmergencyFundMonths(db, months));
-			await onsaved();
-		} finally {
-			goalBusy = false;
-			goalSaving = null;
-			const next = goalNext;
-			goalNext = null;
-			if (next !== null) void saveGoal(next);
-		}
+		goalWanted = months;
+		void saveGoalQueue();
 	}
 </script>
 
@@ -133,7 +136,7 @@
 {/snippet}
 
 <div class="rounded-xl border border-vault-card-bd bg-vault-card px-[26px] py-[22px]">
-	<div class="eyebrow">Critical Numbers</div>
+	<h2 class="eyebrow">Critical Numbers</h2>
 	<div class="flex flex-col">
 		<div class="py-3.5">
 			<div class="mb-1.5 flex items-baseline justify-between">
@@ -221,16 +224,20 @@
 					<span class="text-[10px] text-vault-muted">{retirement.card.ageText}</span>
 				</div>
 			</a>
+		{:else if retirement.card.href}
+			<a href={retirement.card.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
+				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
+				<div class="text-[12px] text-vault-muted">{retirement.card.text}</div>
+			</a>
 		{:else}
 			<div class="py-3.5">
 				<div class="mb-1.5">{@render label('bg-vault-blue', 'Est. at Retirement')}</div>
-				<div class="text-[12px] text-vault-muted">Set your birthday and retirement age below.</div>
+				<div class="text-[12px] text-vault-muted">{retirement.card.text}</div>
 			</div>
 		{/if}
 	</div>
 
-	{#if shown(retirement.editorVisible, focusInEditor, editorInvalid)}
-		<!-- The latch keeps the editor up while focus is in it, even after the birthday saves and the rule hides it. It also stays while a field shows an error. -->
+	{#if retirement.editorShown}
 		<div
 			bind:this={editorBox}
 			onfocusin={() => (focusInEditor = true)}

@@ -17,7 +17,7 @@
 	<div class="mb-3.5 flex items-center justify-between">
 		<div class="flex items-center gap-2.5">
 			<span class="size-2 rounded-full" style="background: {meta.color};"></span>
-			<span class="font-display text-[16px] font-normal text-vault-text">{meta.label}</span>
+			<h3 class="font-display text-[16px] font-normal text-vault-text">{meta.label}</h3>
 			<Badge tone={summary.healthy ? 'accent' : 'warm'}>{formatPercent(summary.percent)}%</Badge>
 			<span class="text-[11px] text-vault-muted">ideal: {meta.idealLabel}</span>
 		</div>

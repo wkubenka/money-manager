@@ -195,6 +195,37 @@ describe('visions', () => {
 		expect(board.uncategorized[0].sortOrder).toBe(1);
 	});
 
+	it('treats a vision whose category is missing as uncategorized when reordering and adding', async () => {
+		const u1 = await addVision(db, null, 'u1');
+		await db.execute('PRAGMA foreign_keys = OFF');
+		const orphan = (
+			await db.execute(
+				"INSERT INTO rich_life_visions (rich_life_vision_category_id, text, sort_order) VALUES (999, 'Orphan', 5)"
+			)
+		).lastInsertId;
+		await db.execute('PRAGMA foreign_keys = ON');
+		await addVision(db, null, 'u2');
+		expect(texts((await loadVisionBoard(db)).uncategorized)).toEqual(['u1', 'Orphan', 'u2']);
+		const board = await loadVisionBoard(db);
+		const u2 = board.uncategorized[2].id;
+		await reorderVisions(db, null, [orphan, u2, u1]);
+		expect(texts((await loadVisionBoard(db)).uncategorized)).toEqual(['Orphan', 'u2', 'u1']);
+	});
+
+	it('a category reorder still owns only its own visions when a vision is orphaned', async () => {
+		const c = await addCategory(db, 'A');
+		const a1 = await addVision(db, c, 'a1');
+		await db.execute('PRAGMA foreign_keys = OFF');
+		const orphan = (
+			await db.execute(
+				"INSERT INTO rich_life_visions (rich_life_vision_category_id, text, sort_order) VALUES (999, 'Orphan', 5)"
+			)
+		).lastInsertId;
+		await db.execute('PRAGMA foreign_keys = ON');
+		await expect(reorderVisions(db, c, [orphan, a1])).rejects.toThrow(VISIONS_NOT_IN_LIST);
+		await expect(reorderVisions(db, 999, [orphan])).rejects.toThrow(VISIONS_NOT_IN_LIST);
+	});
+
 	it('writes to a vision or category that no longer exists are refused', async () => {
 		await expect(renameCategory(db, 999, 'X')).rejects.toThrow(CATEGORY_GONE);
 		await expect(removeCategory(db, 999)).rejects.toThrow(CATEGORY_GONE);

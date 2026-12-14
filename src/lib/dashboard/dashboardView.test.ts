@@ -285,7 +285,7 @@ describe('retirement (tests 33, 34, 36)', () => {
 		const plan = makePlan({ preTaxInvestments: 50000, items: [item('investments', 50000)] });
 		const v = retirementView(profile({ dateOfBirth: bornThirtyYearsAgo }), 5000000, plan, TODAY);
 		expect(v).toEqual({
-			editorVisible: false,
+			editorShown: false,
 			card: {
 				kind: 'projection',
 				projectedText: '$2,245,243',
@@ -297,8 +297,8 @@ describe('retirement (tests 33, 34, 36)', () => {
 
 	it('prompts and shows the editor without a birthday (test 34)', () => {
 		expect(retirementView(profile(), 0, null, TODAY)).toEqual({
-			editorVisible: true,
-			card: { kind: 'prompt' }
+			editorShown: true,
+			card: { kind: 'prompt', text: 'Set your birthday and retirement age below.', href: null }
 		});
 	});
 
@@ -323,9 +323,45 @@ describe('retirement (tests 33, 34, 36)', () => {
 		expect(v.card).toMatchObject({ kind: 'projection', safeText: null });
 	});
 
-	it('hides the editor once a birthday exists even when the age cannot project', () => {
-		const v = retirementView(profile({ dateOfBirth: '1950-01-01', retirementAge: 40 }), 0, null, TODAY);
-		expect(v).toEqual({ editorVisible: false, card: { kind: 'prompt' } });
+	it('hides the editor once a birthday is saved, and points at Net Worth when nothing projects (#14)', () => {
+		const onNetWorth = {
+			kind: 'prompt',
+			text: 'Set your birthday and retirement age on the Net Worth page.',
+			href: '/net-worth'
+		};
+		// Past the retirement age, no retirement age, and under 1.
+		for (const over of [
+			{ dateOfBirth: '1950-01-01', retirementAge: 40 },
+			{ dateOfBirth: bornThirtyYearsAgo, retirementAge: null },
+			{ dateOfBirth: '2026-06-01' }
+		]) {
+			expect(retirementView(profile(over), 0, null, TODAY), JSON.stringify(over)).toEqual({
+				editorShown: false,
+				card: onNetWorth
+			});
+		}
+	});
+
+	it('keeps the editor up, and points at it, while focus is in it or it shows an error', () => {
+		const pastRetirement = profile({ dateOfBirth: '1950-01-01', retirementAge: 40 });
+		const below = { kind: 'prompt', text: 'Set your birthday and retirement age below.', href: null };
+		expect(retirementView(pastRetirement, 0, null, TODAY, { focusInside: true, showingErrors: false })).toEqual({
+			editorShown: true,
+			card: below
+		});
+		expect(retirementView(pastRetirement, 0, null, TODAY, { focusInside: false, showingErrors: true })).toEqual({
+			editorShown: true,
+			card: below
+		});
+	});
+
+	it('keeps the editor up while focus is in it after the birthday saves and projects', () => {
+		const v = retirementView(profile({ dateOfBirth: bornThirtyYearsAgo }), 0, null, TODAY, {
+			focusInside: true,
+			showingErrors: false
+		});
+		expect(v.editorShown).toBe(true);
+		expect(v.card.kind).toBe('projection');
 	});
 });
 

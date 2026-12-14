@@ -9,7 +9,7 @@
 
 <div class="rounded-xl border border-vault-card-bd bg-vault-card px-6 py-5">
 	<div class="mb-4 flex items-center justify-between">
-		<div class="eyebrow">Recent Expenses</div>
+		<h2 class="eyebrow">Recent Expenses</h2>
 		<a href="/expenses" class="text-[11px] text-vault-accent hover:text-vault-accent-hov">All →</a>
 	</div>
 	{#if rows.length === 0}

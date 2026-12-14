@@ -23,7 +23,7 @@
 	<div class="rounded-xl border border-vault-card-bd bg-vault-card px-[26px] py-[22px]">
 		<div class="mb-5 flex items-start justify-between">
 			<div>
-				<div class="eyebrow mb-3">Spending Plan — {monthName(today)}</div>
+				<h2 class="eyebrow mb-3">Spending Plan — {monthName(today)}</h2>
 				<div class="font-display text-[20px] text-vault-text">{plan.name}</div>
 			</div>
 			<div class="text-right">
@@ -82,7 +82,7 @@
 	</div>
 {:else}
 	<div class="rounded-xl border border-dashed border-vault-card-bd p-7 text-center">
-		<div class="eyebrow mb-3">Spending Plan</div>
+		<h2 class="eyebrow mb-3">Spending Plan</h2>
 		{#if anyPlan}
 			<div class="mb-3 font-display text-[18px] text-vault-textsub">No current spending plan</div>
 			<a
