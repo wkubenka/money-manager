@@ -51,12 +51,14 @@ The issues filed from the PR reviews, fixed after #9 merged:
 
 - **#12, headings for VoiceOver.** The card titles are now headings with the same classes. The Dashboard gets a screen-reader-only `h1` "Dashboard" and an `h2` per card. On Net Worth the categories and Retirement Estimator are `h2`. On Spending Plans the selected plan and Windfall Plan are `h2` and the plan's categories `h3`, and the edit page's Plan Details and categories are `h2`. The old app used `div`s.
 - **#13, the save ordering is tested.** `src/lib/ui/commitQueue.ts` runs one save at a time, and a save asked for meanwhile runs once more with the latest state; the goal editor uses it. `src/lib/ui/draftCommits.ts` holds the retirement editor's draft bookkeeping: skip an unchanged draft, keep the last saved values when a save fails, and count the draft as saved until the reload lands.
-- **#14, the Dashboard's retirement prompt.** When the editor isn't showing (a birthday is saved but the age is at or past retirement age), the prompt reads "Set your birthday and retirement age on the Net Worth page." and links there. The old app pointed "below" at nothing.
+- **#14, the Dashboard's retirement prompt.** The editor shows below only while there is no birthday, or while focus or an error holds it up. When it isn't showing and retirement can't project (a birthday is saved but the age is at or past the retirement age, no retirement age is saved, or the age is under 1), the prompt reads "Set your birthday and retirement age on the Net Worth page." and links there. The old app pointed "below" at nothing.
 - **#15, refill per field.** A reload refills each retirement field nobody typed in (`refillDraft` in `profileForm.ts`). Before, typing in one field kept the other three at their old values, so the next save wrote back a rate changed on the other Mac.
 - **#16, a partly cleared birthday.** WebKit reports a date control with only some parts filled as `''`, the same as a cleared one, so clearing just the month and leaving the field erased the birthday. The editor now reads the control's `validity.badInput`: a partly filled birthday saves nothing and shows "Enter a complete date." Clearing every part still clears it.
 - **#17, orphaned visions.** A vision whose category is missing (a file written with foreign keys off) is now part of Uncategorized for reordering and for numbering new visions, as it already was for display.
 
 #15 and #16 were checked in an offscreen WKWebView with the real retirement editor and real key events, and a control run with the previous editor reproduced each bug. #12, #13 and #14 were checked in the running app on a scratch file.
+
+The PR #18 review found that the lines applying #14, #15 and #16 sat in the components, where Vitest (no DOM) can't reach them: removing any of them left the suite green. They moved out. `retirementCommits` in `profileForm.ts` holds the retirement editor's rules (what a commit saves, what it checks, what a reload refills), and the editor only reads the date control's `validity.badInput` and writes the file. `retirementView` decides both whether the Dashboard's editor shows and what the prompt says, so the two can't disagree. Breaking any of those rules now fails a test.
 
 ## Deferred follow-ups
 
@@ -78,7 +80,7 @@ Minor findings from the task reviews that were not fixed on this branch, then th
 - [Final] the Net Worth retirement cog stays enabled in read-only mode (the fields it reveals are disabled), unlike the Dashboard's disabled lock toggle.
 - [Final] noted cheap-and-soon by the reviewer: assert golden withdrawalDashboard (Task 6); distinct per-category "New account name" labels and aria-expanded on the cog (Task 9); distinct drag-handle labels (Task 11).
 
-- [PR review] filed as issues: #12 (headings for VoiceOver), #13 (test the editors' save ordering), #14 (the Dashboard's retirement prompt), #15 (per-field refill of the retirement draft after a reload), #16 (a half-cleared birthday erases the stored one), #17 (visions under a missing category can't be reordered).
+- [PR review] filed as issues, since fixed on `phase3-follow-ups` (PR #18; see "Fixed after the merge" above): #12 (headings for VoiceOver), #13 (test the editors' save ordering), #14 (the Dashboard's retirement prompt), #15 (per-field refill of the retirement draft after a reload), #16 (a half-cleared birthday erases the stored one), #17 (visions under a missing category can't be reordered).
 
 Left for the author after the Task 12 hand test (the scripted hand test passed all nine items; see `docs/superpowers/notes/2026-12-11-net-worth-dashboard-hand-test.md`):
 
