@@ -2,6 +2,7 @@ import { isYmd } from '../format/dates';
 import { isNumeric } from '../format/money';
 import type { Validated } from '../forms/fields';
 import type { Ymd } from '../format/dates';
+import { draftCommits, type DraftCommits } from '../ui/draftCommits';
 import type { Profile, RetirementSettings } from './profile';
 import { assumedRate } from './retirement';
 
@@ -111,6 +112,45 @@ export function validateRetirement(
 			withdrawalRate: withdrawal.value
 		}
 	};
+}
+
+/**
+ * The retirement editor's saves as its fields commit. The editor reads the DOM and writes the file; every rule about
+ * what a commit does is here.
+ *
+ * `birthdayIncomplete` reads the date control's `validity.badInput`. A partly filled birthday reads as '', so it
+ * counts as changed (its message must show even when no birthday is stored) and never saves as no birthday.
+ * `canWrite` false (read-only) writes nothing and shows nothing. `write` stores checked values; true once written.
+ */
+export function retirementCommits(options: {
+	filled: RetirementFields;
+	getDraft: () => RetirementFields;
+	setDraft: (draft: RetirementFields) => void;
+	today: Ymd;
+	birthdayIncomplete: () => boolean;
+	canWrite: () => boolean;
+	showErrors: (errors: Partial<Record<keyof RetirementFields, string>>) => void;
+	write: (values: RetirementSettings) => Promise<boolean>;
+	afterSave: () => void | Promise<void>;
+}): DraftCommits<RetirementFields> {
+	const { today, birthdayIncomplete, canWrite, showErrors, write } = options;
+	return draftCommits<RetirementFields>({
+		filled: options.filled,
+		getDraft: options.getDraft,
+		setDraft: options.setDraft,
+		refill: refillDraft,
+		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
+		changed: (draft, filled) => birthdayIncomplete() || commitAction(draft, filled) === 'save',
+		onUnchanged: () => showErrors({}),
+		// The errors show before the first await, so the card sees them in the same flush as the blur.
+		save: async (draft) => {
+			if (!canWrite()) return false;
+			const result = validateRetirement(draft, today, { birthdayIncomplete: birthdayIncomplete() });
+			showErrors(result.ok ? {} : result.errors);
+			return result.ok && (await write(result.values));
+		},
+		afterSave: options.afterSave
+	});
 }
 
 /** A whole number of months from 3 to 24, or null to revert the field. */

@@ -3,17 +3,10 @@
 	import { attempt } from '../app/fileActions';
 	import { canEdit, getSession } from '../app/sessionContext';
 	import { localToday } from '../format/dates';
-	import { draftCommits } from '../ui/draftCommits';
 	import TextField from '../ui/TextField.svelte';
 	import { birthdayCommitHandlers } from './birthdayCommit';
 	import { saveRetirementSettings, type Profile } from './profile';
-	import {
-		commitAction,
-		refillDraft,
-		retirementFields,
-		validateRetirement,
-		type RetirementFields
-	} from './profileForm';
+	import { retirementCommits, retirementFields, type RetirementFields } from './profileForm';
 
 	let {
 		profile,
@@ -45,26 +38,21 @@
 		invalid = Object.keys(next).length > 0;
 	}
 	let birthdayInput = $state<HTMLInputElement>();
-	// A partly cleared or partly typed birthday reads as '': say so, and don't save it as no birthday.
-	const birthdayIncomplete = () => birthdayInput?.validity.badInput ?? false;
 	const today = localToday();
 
-	const commits = draftCommits<RetirementFields>({
+	const commits = retirementCommits({
 		filled: untrack(() => retirementFields(profile)),
 		getDraft: () => ({ ...draft }),
 		setDraft: (next) => (draft = next),
-		refill: refillDraft,
-		// Nothing changed since the last save or load (tabbing through, Enter then blur): no write, no publish.
-		changed: (d, filled) => birthdayIncomplete() || commitAction(d, filled) === 'save',
-		onUnchanged: () => showErrors({}),
-		save: async (submitted) => {
-			if (!$editable) return false;
-			const result = validateRetirement(submitted, today, { birthdayIncomplete: birthdayIncomplete() });
-			showErrors(result.ok ? {} : result.errors);
-			if (!result.ok) return false;
+		today,
+		// A partly cleared or partly typed birthday reads as ''.
+		birthdayIncomplete: () => birthdayInput?.validity.badInput ?? false,
+		canWrite: () => $editable,
+		showErrors,
+		write: async (values) => {
 			let saved = false;
 			await attempt(async () => {
-				await saveRetirementSettings(db, result.values);
+				await saveRetirementSettings(db, values);
 				saved = true;
 			});
 			return saved;
