@@ -1,0 +1,52 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseBankCsv } from './parseBankCsv';
+
+interface GoldenFile {
+	feedback: string | null;
+	columns: unknown;
+	passedFilters: number;
+	rows: Record<string, unknown>[];
+}
+
+const dir = process.env.ASTUTE_BANK_CSV_DIR;
+
+// Real bank data: this test must never print a field value, even on failure. Mismatches are plain
+// strings naming only the file, the row index and the field.
+describe.skipIf(!dir)("the author's real exports", () => {
+	it('match the old PHP parser row for row', async () => {
+		const php = process.env.PHP_BIN ?? '/usr/local/opt/php@8.3/bin/php';
+		const golden = JSON.parse(
+			execFileSync(php, ['scripts/parity/expenses-csv.php', dir!], { encoding: 'utf8' })
+		) as { files: Record<string, GoldenFile> };
+		const mismatches: string[] = [];
+		const names = Object.keys(golden.files);
+		if (names.length === 0) mismatches.push('no files found in the folder');
+		for (const name of names) {
+			const expected = golden.files[name];
+			const parsed = await parseBankCsv(readFileSync(join(dir!, name), 'utf8'));
+			if (!parsed.ok) {
+				if (expected.feedback !== parsed.feedback) mismatches.push(`${name}: feedback`);
+				continue;
+			}
+			if (expected.feedback !== null) {
+				mismatches.push(`${name}: feedback`);
+				continue;
+			}
+			if (JSON.stringify(expected.columns) !== JSON.stringify(parsed.columns)) mismatches.push(`${name}: columns`);
+			if (expected.passedFilters !== parsed.passedFilters) mismatches.push(`${name}: passedFilters`);
+			if (expected.rows.length !== parsed.rows.length) {
+				mismatches.push(`${name}: rows ${expected.rows.length} vs ${parsed.rows.length}`);
+			}
+			const count = Math.min(expected.rows.length, parsed.rows.length);
+			for (let i = 0; i < count; i++) {
+				for (const field of ['date', 'merchant', 'cents', 'referenceNumber'] as const) {
+					if (expected.rows[i][field] !== parsed.rows[i][field]) mismatches.push(`${name} row ${i}: ${field}`);
+				}
+			}
+		}
+		expect(mismatches).toEqual([]);
+	});
+});
