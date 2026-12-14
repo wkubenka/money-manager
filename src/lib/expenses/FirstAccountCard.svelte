@@ -20,7 +20,7 @@
 		busy = true;
 		try {
 			error = await oncreate(name);
-			if (!error) name = '';
+			// No clear on success: the card unmounts once the page has an account. On a skipped or failed write the name stays.
 		} finally {
 			busy = false;
 		}
