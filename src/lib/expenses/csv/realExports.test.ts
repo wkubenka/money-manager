@@ -18,15 +18,38 @@ const dir = process.env.ASTUTE_BANK_CSV_DIR;
 describe.skipIf(!dir)("the author's real exports", () => {
 	it('match the old PHP parser row for row', async () => {
 		const php = process.env.PHP_BIN ?? '/usr/local/opt/php@8.3/bin/php';
-		const golden = JSON.parse(
-			execFileSync(php, ['scripts/parity/expenses-csv.php', dir!], { encoding: 'utf8' })
-		) as { files: Record<string, GoldenFile> };
+		// Anything thrown below could quote real text (PHP output, stderr, a parser error), so every
+		// call that touches real data is wrapped and reports only a fixed message or a file name.
+		let golden: { files: Record<string, GoldenFile> };
+		try {
+			golden = JSON.parse(
+				execFileSync(php, ['scripts/parity/expenses-csv.php', dir!], {
+					encoding: 'utf8',
+					stdio: ['ignore', 'pipe', 'ignore']
+				})
+			) as { files: Record<string, GoldenFile> };
+		} catch {
+			throw new Error('PHP golden script failed');
+		}
 		const mismatches: string[] = [];
 		const names = Object.keys(golden.files);
 		if (names.length === 0) mismatches.push('no files found in the folder');
 		for (const name of names) {
 			const expected = golden.files[name];
-			const parsed = await parseBankCsv(readFileSync(join(dir!, name), 'utf8'));
+			let text: string;
+			try {
+				text = readFileSync(join(dir!, name), 'utf8');
+			} catch {
+				mismatches.push(`${name}: could not be read`);
+				continue;
+			}
+			let parsed: Awaited<ReturnType<typeof parseBankCsv>>;
+			try {
+				parsed = await parseBankCsv(text);
+			} catch {
+				mismatches.push(`${name}: parser threw`);
+				continue;
+			}
 			if (!parsed.ok) {
 				if (expected.feedback !== parsed.feedback) mismatches.push(`${name}: feedback`);
 				continue;
