@@ -41,21 +41,66 @@ Minor findings from the task reviews that were not fixed on this branch.
 - [Task 3] the long-merchant test checks only `ok === false`, not `errors.merchant === TOO_LONG`, and has no 255/256 boundary; `Number(accountId)` accepts `'3.0'` and `'1e0'` (the input is a select).
 - [Task 4] `TabItem` has no category or color, so the page reads `CATEGORY[tab.category].color` for the category label; no test for the selected Uncategorized tab at count 0 (no tab shows, as in the old app); the `pageData` fallback test checks only the tab, not the totals or count.
 - [Task 5] `deleteAccount` closes the modal and jumps to All even when `removeExpenseAccount` failed inside `attempt`; renaming can stay true after the account vanishes (the tab falls back to All); the category label tab is a focusable button with no action (the old one is also a button); `AddExpenseForm`'s `let category = null` relies on evolving-let narrowing.
-- [Task 6] Escape cancels a row edit (unrequested, harmless); the row's root `overflow-hidden` is on every row and may clip focus rings, though it is only needed while fading; the `+page.svelte` import order puts the category import between expenses imports; if `q.refresh()` throws in `categorize`, `fadingId` stays set and the row stays hidden (a `try/finally` would fix it).
+- [Task 6] Escape cancels a row edit (unrequested, harmless); the row's root `overflow-hidden` is on every row and may clip focus rings, though it is only needed while fading; the `+page.svelte` import order puts the category import between expenses imports; if `q.refresh()` threw in `categorize`, `fadingId` would stay set and the row stay hidden (the final review found this unreachable: `liveQuery`'s `run()` catches every error).
 - [Task 7] the `cents` golden for `9999999999999999999` is PHP's 64-bit wrap and `JSON.parse` loses its precision (covered by decision 2, not compared); the fixtures have no unreadable-date or BOM rows (those are deliberate TypeScript-side differences, so PHP is no oracle).
 - [Task 8] no tests pin `phpFloat` on non-golden inputs (leading `\n\v\f\t`, trailing whitespace, `-.5`, 400 digits, denormals); the reviewer checked 25 such cases against PHP by hand.
 - [Task 9] no test that skipped credit and zero rows don't advance the occurrence counter (arguably unreachable, since the same key can't be both).
-- [Task 10] the pool-order test can't tell `ORDER BY id` from `date DESC` (make the id and date orders disagree); the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
-- [Task 11] `load()`'s catch shows a raw `e.message` in the amber box (a dropped directory gives a browser string), so read errors should show `CSV_UNREADABLE`; `+layout.svelte` imports `isFileDrag` from a feature folder; Escape during a running import closes the modal (the write still completes, with no feedback in the modal); `dragleave` over child spans flickers the highlight; switching account A to B and clicking A's Import within one reload opens the modal for B (narrow race).
+- [Task 10] the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
+- [Task 11] `+layout.svelte` imports `isFileDrag` from a feature folder; `dragleave` over child spans flickers the highlight.
 
 ## Hand test
 
-To do: run with the author after the final review.
+Run on 2026-12-14 and 2026-12-16 in the Tauri dev app (WKWebView) with the isolated drive config, on scratch files. The author's real file was never opened.
 
-- [ ] The rename input keeps focus, with "New" selected, after the menu closes and after "+ New account".
-- [ ] The bulk-categorize modal leaves no scroll lock or `pointer-events: none` after "No thanks" or Escape.
-- [ ] The 300 ms fade, and focus returning after a row is saved or cancelled.
-- [ ] Focus rings aren't clipped by the row's `overflow-hidden`.
-- [ ] Import: dropping on the zone, Browse, the 2 MB limit, a non-UTF-8 file, the review tables, the import itself, and a re-import showing `ALREADY_IMPORTED`.
-- [ ] hash-wasm runs in the webview.
-- [ ] The Save-As acceptance import.
+**Driven through the dev-only bridge with invented data: all PASS, no console errors.**
+
+1. **Accounts.**
+   - "Get started" creates the first account.
+   - "+ New account" focuses the rename input with "New" selected.
+   - Rename works. Deleting the selected account through the modal goes to All.
+2. **Add.**
+   - One expense was added in each category, including `$1,234.56`.
+   - Leaving the merchant field fills the category from an earlier expense, only when the category is empty.
+   - Blank fields show their errors.
+3. **List.**
+   - Edit prefills two-decimal amounts. Change category and remove both work.
+   - Load more adds 25 rows, and a tab change resets paging.
+   - Escape cancels an edit, and focus returns to Edit expense.
+4. **Uncategorized.**
+   - Categorizing fades the row, then asks to categorize the other expenses with the same merchant.
+   - "Categorize all" and "No thanks" both work, and the body is left clean.
+5. **Totals.**
+   - This month's total and chips are right, and a chip shows its category label tab.
+   - Previous months is right.
+6. **Import, the four invented fixtures.**
+   - The review and the stored rows match the PHP golden: dates, merchants, cents and reference numbers. So hash-wasm runs in the webview.
+   - A re-import shows `ALREADY_IMPORTED`.
+7. **Import messages.** The header-only, stray-quote, Latin-1 and over-2 MB files each show their message.
+8. **Dropped file.**
+   - A drop on the zone reviews the same as Browse.
+   - A file dropped elsewhere does nothing.
+9. **Match.**
+   - Unticked, the hand entry stays hand-entered and the match is offered again next time, as in the old app (reference §6 quirk 16).
+   - Ticked, the entry is flagged imported with the reference, and no duplicate is created.
+10. **Read-only.**
+    - A planted lock from another Mac opens the file read-only. Every write and import control is disabled.
+    - The data still shows, and Load more still works.
+11. **Another file.** It shows its own data.
+
+Uncategorized expenses are left out of the month and history totals, as in the old app (reference §2.2).
+
+The hidden window never fires `requestAnimationFrame`, so the driven body checks used a timer stand-in for bits-ui's unmount. The author checked the real behavior below.
+
+**By the author: all PASS.**
+
+- **Real exports.**
+  - The author's three bank exports were imported into a scratch file, each with the expected number of new rows.
+  - A second import shows `ALREADY_IMPORTED`.
+  - A Finder drag onto the zone works like Browse. A drag elsewhere in the window does nothing.
+- **Real mouse and keyboard.**
+  - After "+ New account", typing replaces "New".
+  - After "No thanks", the page still takes clicks.
+  - Focus rings on a row's buttons aren't clipped.
+- **Acceptance.**
+  - A recent export from each bank was imported into a copy of the author's real file. The copy was made in Finder instead of with Save As, so the original was never opened.
+  - Rows already imported in the old app weren't offered again.
