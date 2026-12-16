@@ -99,6 +99,7 @@ export async function importReviewed(
 
 	const references = await storedReferences(db, accountId);
 	const fresh = rows.filter((r) => !references.has(r.referenceNumber));
+	const freshMatches = matches.filter((m) => !references.has(m.referenceNumber));
 
 	const statements: Statement[] = [
 		...fresh.map((r) => ({
@@ -106,10 +107,10 @@ export async function importReviewed(
 				VALUES (?, ?, ?, ?, ?, 1, ?)`,
 			params: [accountId, r.merchant, r.cents, r.category, r.date, r.referenceNumber]
 		})),
-		...matches.map((m) => ({
+		...freshMatches.map((m) => ({
 			sql: `UPDATE expenses SET is_imported = 1, reference_number = ?, updated_at = CURRENT_TIMESTAMP
-				WHERE id = ? AND expense_account_id = ? AND is_imported = 0`,
-			params: [m.referenceNumber, m.expenseId, accountId]
+				WHERE id = ? AND expense_account_id = ? AND is_imported = 0 AND amount = ?`,
+			params: [m.referenceNumber, m.expenseId, accountId, m.amount]
 		}))
 	];
 	const results = statements.length === 0 ? [] : await db.transaction(statements);

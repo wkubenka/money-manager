@@ -265,6 +265,27 @@ describe('importReviewed', () => {
 		expect(rows.filter((r) => r.merchant === 'New2')).toHaveLength(1);
 	});
 
+	it('skips a match whose reference was stored meanwhile', async () => {
+		const id = await hand(acct, 'Coffee', 550);
+		const review = await buildReview(db, acct, parsed([csvRow('Starbucks', 550, 'ra')]));
+		expect(review.matches).toHaveLength(1);
+		// Another Mac imported the same row as a new expense.
+		await stored(acct, 'Starbucks', 550, null, '2026-02-01', 'ra');
+		const result = await importReviewed(db, acct, [], review.matches);
+		expect(result).toEqual({ imported: 0, matched: 0, skipped: 1 });
+		expect((await all()).find((r) => r.id === id)).toMatchObject({ is_imported: 0, reference_number: null });
+		expect((await all()).filter((r) => r.reference_number === 'ra')).toHaveLength(1);
+	});
+
+	it("skips a match whose entry's amount changed meanwhile", async () => {
+		const id = await hand(acct, 'Coffee', 550);
+		const review = await buildReview(db, acct, parsed([csvRow('Starbucks', 550, 'ra')]));
+		await db.execute('UPDATE expenses SET amount = 600 WHERE id = ?', [id]);
+		const result = await importReviewed(db, acct, [], review.matches);
+		expect(result).toEqual({ imported: 0, matched: 0, skipped: 1 });
+		expect((await all()).find((r) => r.id === id)).toMatchObject({ is_imported: 0, reference_number: null, amount: 600 });
+	});
+
 	it('a match whose expense was deleted is skipped', async () => {
 		const id = await hand(acct, 'Coffee', 550);
 		const review = await buildReview(db, acct, parsed([csvRow('Starbucks', 550, 'ra')]));
