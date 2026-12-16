@@ -19,10 +19,17 @@ Each says what was decided, why, and what it costs if wrong.
 11. [Final review] Ruling: `parseBankCsv` refuses any file where Papa Parse reports an error of type `Quotes`, with `CSV_BAD_QUOTES`. The spec assumed a malformed quote affects one line, but Papa's recovery swallows every row up to the next quote character, so later rows were dropped or merged with no message. A backslash-escaped quote is refused too; a space before an opening quote raises no error and stays an accepted difference. Cost if wrong: a file with a stray quote can't be imported until fixed by hand.
 12. [Final review] Ruling: `buildReview` gives `NO_TRANSACTIONS` ("No transactions were found in this file.") when there are no new rows or matches, nothing passed the filters and no date was unreadable (a header-only file, an all-Pending Citi file, all-short rows). Review Focus 1 requires a clear message. Cost if wrong: one message the old app didn't show.
 13. [Final review] Ruling: a failure while reading or decoding the file shows `CSV_UNREADABLE`, never the raw error text; a failure in the review's database read goes through `attempt()`. Cost if wrong: less detail in a rare error.
+14. [PR review] Ruling: Papa's `newline` is pinned to `\n` and one trailing `\r` is stripped from each record's last field, as `fgetcsv` splits on LF and trims the line ending. Papa's guess picked one break for the whole file, so a CRLF header over LF rows merged every row into one record, and an LF header over CRLF rows left a `\r` in each last field and changed the reference. Cost if wrong: none known; PHP is the oracle on mixed files.
+15. [PR review] Ruling: a space after a closing quote (`"abc" ,x`) is an accepted difference. Papa gives `abc` with no error where `fgetcsv` gives `abc `. Cost if wrong: such a row's reference differs from the old app's, so it is offered again, and the author can untick it.
+16. [PR review] Ruling: `importReviewed` drops a match whose reference is already stored in the account (the same set it uses for new rows), and the match `UPDATE` adds `AND amount = ?`, so an entry whose amount was edited meanwhile isn't consumed. Both count as skipped. Without it, a row another Mac imported as new, plus the hand entry taking the same reference, stored the transaction twice. Cost if wrong: a match edited on another Mac is skipped, and the next import offers it again.
 
 ## Final review
 
 The whole-branch review's findings were fixed in one pass: I1 (stray quote refuses the file), I2 (the no-transactions message), T11 (read errors show `CSV_UNREADABLE`), M1 (the Change category trigger's name contains its visible text), M2 (`ImportModal` keyed by account), M3 (the modal can't be dismissed during a running import), M4 (the pool-order test now tells `ORDER BY id` from `date DESC`), M5 (the real-exports test names files by position), and the docs (directory map, design spec example dates, this note). The reviewer triaged every deferred minor as "can wait" and agreed with every ruling.
+
+## PR review
+
+A fresh review of PR #21 was fixed in one pass: mixed line endings (decision 14), the closing-quote difference documented (15), matches re-checked at import time (16), the import modal scrolls when taller than the window, the parser's cents go through the tested rounding helper (`centsFromFloat`), the unreachable counter test renamed, the real-exports test decodes with `decodeCsvBytes`, accessibility (tab `aria-pressed`, the category label is no longer a button, the import modal's live region, the selects' linked error text), exact `papaparse` and `hash-wasm` versions, and the no-drop cursor outside the import zone.
 
 ## Checked during execution
 
@@ -40,13 +47,14 @@ Minor findings from the task reviews that were not fixed on this branch.
 - [Task 2] `expenseTotals` runs six sequential reads with no shared snapshot; no test for the `id DESC` tie-break within a date; `monthYearLabel` has no guard for a malformed month (hand-edited file only); no test for a non-case category in the history total (the code handles it).
 - [Task 3] the long-merchant test checks only `ok === false`, not `errors.merchant === TOO_LONG`, and has no 255/256 boundary; `Number(accountId)` accepts `'3.0'` and `'1e0'` (the input is a select).
 - [Task 4] `TabItem` has no category or color, so the page reads `CATEGORY[tab.category].color` for the category label; no test for the selected Uncategorized tab at count 0 (no tab shows, as in the old app); the `pageData` fallback test checks only the tab, not the totals or count.
-- [Task 5] `deleteAccount` closes the modal and jumps to All even when `removeExpenseAccount` failed inside `attempt`; renaming can stay true after the account vanishes (the tab falls back to All); the category label tab is a focusable button with no action (the old one is also a button); `AddExpenseForm`'s `let category = null` relies on evolving-let narrowing.
+- [Task 5] `deleteAccount` closes the modal and jumps to All even when `removeExpenseAccount` failed inside `attempt`; renaming can stay true after the account vanishes (the tab falls back to All); `AddExpenseForm`'s `let category = null` relies on evolving-let narrowing.
 - [Task 6] Escape cancels a row edit (unrequested, harmless); the row's root `overflow-hidden` is on every row and may clip focus rings, though it is only needed while fading; the `+page.svelte` import order puts the category import between expenses imports; if `q.refresh()` threw in `categorize`, `fadingId` would stay set and the row stay hidden (the final review found this unreachable: `liveQuery`'s `run()` catches every error).
 - [Task 7] the `cents` golden for `9999999999999999999` is PHP's 64-bit wrap and `JSON.parse` loses its precision (covered by decision 2, not compared); the fixtures have no unreadable-date or BOM rows (those are deliberate TypeScript-side differences, so PHP is no oracle).
 - [Task 8] no tests pin `phpFloat` on non-golden inputs (leading `\n\v\f\t`, trailing whitespace, `-.5`, 400 digits, denormals); the reviewer checked 25 such cases against PHP by hand.
 - [Task 9] no test that skipped credit and zero rows don't advance the occurrence counter (arguably unreachable, since the same key can't be both).
 - [Task 10] the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
 - [Task 11] `+layout.svelte` imports `isFileDrag` from a feature folder; `dragleave` over child spans flickers the highlight.
+- [PR review] an unticked match leaves its row unimportable while the hand entry exists, and matching ignores dates (kept quirk 16). Tracked as a GitHub issue.
 
 ## Hand test
 

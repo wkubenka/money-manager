@@ -36,14 +36,24 @@
 <div class="mb-4 flex flex-wrap items-center border-b border-vault-card-bd">
 	{#each items as item (item.key)}
 		{@const tab = item.tab}
-		<button
-			type="button"
-			class="px-[18px] py-2 text-[12px] font-medium transition-all {tab === null ? 'cursor-default' : ''}"
-			style="border-bottom: 2px solid {border(item)}; color: {color(item)};"
-			onclick={() => tab && onselect(tab)}
-		>
-			{item.label}
-		</button>
+		{#if tab === null}
+			<span
+				class="cursor-default px-[18px] py-2 text-[12px] font-medium"
+				style="border-bottom: 2px solid {border(item)}; color: {color(item)};"
+			>
+				{item.label}
+			</span>
+		{:else}
+			<button
+				type="button"
+				class="px-[18px] py-2 text-[12px] font-medium transition-all"
+				style="border-bottom: 2px solid {border(item)}; color: {color(item)};"
+				aria-pressed={item.selected}
+				onclick={() => onselect(tab)}
+			>
+				{item.label}
+			</button>
+		{/if}
 	{/each}
 	<button
 		type="button"

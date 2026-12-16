@@ -64,6 +64,7 @@
 		}
 	});
 
+	const uid = $props.id();
 	const selectClass =
 		'w-full rounded-md border border-vault-input-bd bg-vault-input px-2 py-1 text-[13px] text-vault-text focus:border-vault-accent focus:outline-none disabled:opacity-50';
 	const chip = (c: string) =>
@@ -100,13 +101,14 @@
 					bind:value={fields.accountId}
 					disabled={!editable}
 					aria-invalid={errors.accountId ? true : undefined}
+					aria-describedby={errors.accountId ? `${uid}-accountId-error` : undefined}
 					class={selectClass}
 				>
 					{#each accounts as account (account.id)}
 						<option value={String(account.id)}>{account.name}</option>
 					{/each}
 				</select>
-				{#if errors.accountId}<p class="mt-1 text-[12px] text-vault-red">{errors.accountId}</p>{/if}
+				{#if errors.accountId}<p id="{uid}-accountId-error" class="mt-1 text-[12px] text-vault-red">{errors.accountId}</p>{/if}
 			</div>
 			<div class="min-w-0 lg:flex-1">
 				<TextField
@@ -137,13 +139,14 @@
 					bind:value={fields.category}
 					disabled={!editable}
 					aria-invalid={errors.category ? true : undefined}
+					aria-describedby={errors.category ? `${uid}-category-error` : undefined}
 					class={selectClass}
 				>
 					{#each categories as [value, meta] (value)}
 						<option {value}>{meta.label}</option>
 					{/each}
 				</select>
-				{#if errors.category}<p class="mt-1 text-[12px] text-vault-red">{errors.category}</p>{/if}
+				{#if errors.category}<p id="{uid}-category-error" class="mt-1 text-[12px] text-vault-red">{errors.category}</p>{/if}
 			</div>
 			<div class="min-w-0 lg:flex-1">
 				<TextField

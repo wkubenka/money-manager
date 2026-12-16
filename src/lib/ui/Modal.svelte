@@ -39,7 +39,7 @@
 		<Dialog.Content
 			escapeKeydownBehavior={dismissible ? 'close' : 'ignore'}
 			interactOutsideBehavior={dismissible ? 'close' : 'ignore'}
-			class="fixed top-1/2 left-1/2 z-50 {size === 'wide' ? 'w-[760px]' : 'w-[440px]'} max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-vault-card-bd bg-vault-card p-6"
+			class="fixed top-1/2 left-1/2 z-50 {size === 'wide' ? 'w-[760px]' : 'w-[440px]'} max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-vault-card-bd bg-vault-card p-6"
 		>
 			{#if eyebrow}
 				<div class="eyebrow mb-1.5" style="letter-spacing: 0.15em;">{eyebrow}</div>

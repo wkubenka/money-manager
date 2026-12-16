@@ -146,6 +146,9 @@
 
 	function dragover(event: DragEvent) {
 		event.preventDefault();
+		// The window refuses file drags; stopping here keeps the drop allowed over the zone.
+		event.stopPropagation();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
 		dragging = true;
 	}
 
@@ -215,17 +218,20 @@
 						</span>
 					</button>
 				</div>
-				{#if parsing}
-					<div role="status" class="text-[12px] text-vault-textsub">Uploading and parsing...</div>
-				{/if}
 			{/if}
 
-			{#if feedback}
-				<div class="flex items-center gap-2 rounded-lg border border-vault-warm/25 bg-vault-warm/8 px-3.5 py-2.5">
-					<Icon name="exclamation-triangle" class="size-4 shrink-0 text-vault-warm" />
-					<span class="text-[12px] text-vault-warm">{feedback}</span>
-				</div>
-			{/if}
+			<!-- Always present, so text inserted later is announced. -->
+			<div role="status" aria-live="polite" class="flex flex-col gap-4">
+				{#if parsing && !hasReview}
+					<div class="text-[12px] text-vault-textsub">Uploading and parsing...</div>
+				{/if}
+				{#if feedback}
+					<div class="flex items-center gap-2 rounded-lg border border-vault-warm/25 bg-vault-warm/8 px-3.5 py-2.5">
+						<Icon name="exclamation-triangle" class="size-4 shrink-0 text-vault-warm" />
+						<span class="text-[12px] text-vault-warm">{feedback}</span>
+					</div>
+				{/if}
+			</div>
 
 			{#if review && hasReview}
 				<div class="text-[12px] text-vault-textsub">

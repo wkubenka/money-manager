@@ -63,13 +63,19 @@
 		if (isFileDrag(event.dataTransfer?.types)) event.preventDefault();
 	}
 
+	// Outside the import zone a file drag shows the no-drop cursor; the zone stops its own dragover before it gets here.
+	function refuseFileDrag(event: DragEvent) {
+		ignoreFileDrag(event);
+		if (event.dataTransfer && isFileDrag(event.dataTransfer.types)) event.dataTransfer.dropEffect = 'none';
+	}
+
 	$effect(() => {
 		const title = view.kind === 'open' ? `${fileLabel(view.targetPath)} — Astute Money` : 'Astute Money';
 		void getCurrentWindow().setTitle(title);
 	});
 </script>
 
-<svelte:window ondragover={ignoreFileDrag} ondrop={ignoreFileDrag} />
+<svelte:window ondragover={refuseFileDrag} ondrop={ignoreFileDrag} />
 
 {#if startError}
 	<p role="alert" class="p-10 text-[13px] text-vault-red">Astute Money couldn't start: {startError}</p>
