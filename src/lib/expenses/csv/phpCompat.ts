@@ -18,7 +18,12 @@ export function asciiLower(s: string): string {
 	return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 }
 
+/** `(int) round($amount * 100)` with PHP's rounding; the parser and `amountCents` both go through it. */
+export function centsFromFloat(amount: number): number {
+	return intRound(amount * 100);
+}
+
 /** `(int) round(abs((float) $raw) * 100)`, as the old importer computed it. */
 export function amountCents(raw: string): number {
-	return intRound(Math.abs(phpFloat(raw)) * 100);
+	return centsFromFloat(Math.abs(phpFloat(raw)));
 }

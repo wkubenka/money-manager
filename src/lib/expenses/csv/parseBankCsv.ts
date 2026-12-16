@@ -1,9 +1,8 @@
 import { xxhash128 } from 'hash-wasm';
 import Papa from 'papaparse';
 import type { Ymd } from '$lib/format/dates';
-import { intRound } from '$lib/format/phpMath';
 import { readCsvDate } from './csvDate';
-import { asciiLower, phpFloat, phpTrim } from './phpCompat';
+import { asciiLower, centsFromFloat, phpFloat, phpTrim } from './phpCompat';
 
 export const CSV_UNREADABLE = 'Could not read the file.';
 export const CSV_EMPTY = 'The file appears to be empty.';
@@ -37,9 +36,14 @@ const STATUS_HEADERS = ['status'];
 
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
-/** Papa Parse with every option pinned, after the BOM is stripped. */
+/**
+ * Papa Parse with every option pinned, after the BOM is stripped. The line break is pinned to LF, as
+ * fgetcsv splits, and one trailing CR is stripped from each record's last field, as fgetcsv trims
+ * the line's ending. Papa's own guess would pick one break for the whole file and misread mixed files.
+ */
 function papaParse(text: string) {
-	return Papa.parse<string[]>(stripBom(text), {
+	const result = Papa.parse<string[]>(stripBom(text), {
+		newline: '\n',
 		delimiter: ',',
 		quoteChar: '"',
 		escapeChar: '"',
@@ -47,6 +51,11 @@ function papaParse(text: string) {
 		dynamicTyping: false,
 		skipEmptyLines: false
 	});
+	for (const record of result.data) {
+		const last = record.length - 1;
+		if (last >= 0 && record[last].endsWith('\r')) record[last] = record[last].slice(0, -1);
+	}
+	return result;
 }
 
 /** Splits CSV text into rows of fields: BOM stripped, then Papa Parse with every option pinned. */
@@ -120,7 +129,7 @@ export async function parseBankCsv(text: string): Promise<ParsedCsv> {
 		if (hasNegativeAmounts && raw.rawAmount > 0) continue;
 		const absolute = Math.abs(raw.rawAmount);
 		if (absolute <= 0 || !Number.isFinite(absolute)) continue;
-		const cents = intRound(absolute * 100);
+		const cents = centsFromFloat(absolute);
 		if (!Number.isSafeInteger(cents)) continue;
 		const ymd = readCsvDate(raw.dateStr);
 		if (ymd === null) {

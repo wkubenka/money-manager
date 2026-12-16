@@ -457,6 +457,80 @@
                     "referenceNumber": "EC-6"
                 }
             ]
+        },
+        "mixed-crlf-header.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 3,
+                "amount": 5,
+                "reference": null,
+                "status": null
+            },
+            "passedFilters": 4,
+            "rows": [
+                {
+                    "date": "2026-10-02",
+                    "merchant": "ELM STREET BAKERY",
+                    "cents": 840,
+                    "referenceNumber": "6c6de555cb40428718628eb576daa901"
+                },
+                {
+                    "date": "2026-10-04",
+                    "merchant": "RIVERSIDE BOOKS",
+                    "cents": 2315,
+                    "referenceNumber": "4a1d9ed29fdd21fc18cedf0e95792617"
+                },
+                {
+                    "date": "2026-10-07",
+                    "merchant": "PINE HILL FUEL 0007",
+                    "cents": 4120,
+                    "referenceNumber": "78742006ce47e7bd773bdc803f9b59e2"
+                },
+                {
+                    "date": "2026-10-09",
+                    "merchant": "HARBOR LAUNDRY",
+                    "cents": 1200,
+                    "referenceNumber": "10f93f4ea683f61a88611c6f30735922"
+                }
+            ]
+        },
+        "mixed-crlf-rows.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 3,
+                "amount": 5,
+                "reference": null,
+                "status": null
+            },
+            "passedFilters": 4,
+            "rows": [
+                {
+                    "date": "2026-10-02",
+                    "merchant": "ELM STREET BAKERY",
+                    "cents": 840,
+                    "referenceNumber": "6c6de555cb40428718628eb576daa901"
+                },
+                {
+                    "date": "2026-10-04",
+                    "merchant": "RIVERSIDE BOOKS",
+                    "cents": 2315,
+                    "referenceNumber": "4a1d9ed29fdd21fc18cedf0e95792617"
+                },
+                {
+                    "date": "2026-10-07",
+                    "merchant": "PINE HILL FUEL 0007",
+                    "cents": 4120,
+                    "referenceNumber": "78742006ce47e7bd773bdc803f9b59e2"
+                },
+                {
+                    "date": "2026-10-09",
+                    "merchant": "HARBOR LAUNDRY",
+                    "cents": 1200,
+                    "referenceNumber": "10f93f4ea683f61a88611c6f30735922"
+                }
+            ]
         }
     }
 }

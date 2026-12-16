@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseBankCsv } from './parseBankCsv';
+import { decodeCsvBytes } from './readCsvFile';
 
 interface GoldenFile {
 	feedback: string | null;
@@ -37,11 +38,16 @@ describe.skipIf(!dir)("the author's real exports", () => {
 		for (const [index, name] of names.entries()) {
 			const label = `file ${index + 1}`;
 			const expected = golden.files[name];
-			let text: string;
+			let bytes: Uint8Array;
 			try {
-				text = readFileSync(join(dir!, name), 'utf8');
+				bytes = readFileSync(join(dir!, name));
 			} catch {
 				mismatches.push(`${label}: could not be read`);
+				continue;
+			}
+			const text = decodeCsvBytes(bytes);
+			if (text === null) {
+				mismatches.push(`${label}: not UTF-8`);
 				continue;
 			}
 			let parsed: Awaited<ReturnType<typeof parseBankCsv>>;

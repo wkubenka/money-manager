@@ -149,7 +149,8 @@ describe('row rules', () => {
 		]);
 	});
 
-	it('skips and counts unreadable dates, and only counts rows that reach the hash', async () => {
+	it('skips and counts unreadable dates without changing the references of the rows that remain', async () => {
+		// A skipped row can't shift an occurrence counter: rows with the same key have identical fields, date included.
 		const text =
 			'Date,Description,Amount\n,Corner Cafe,5.50\nDec 9 2026,Corner Cafe,5.50\n2026-02-01,Corner Cafe,5.50\n2026-02-01,Corner Cafe,5.50\n';
 		const p = await ok(text);
@@ -190,7 +191,22 @@ describe('row rules', () => {
 	});
 });
 
+describe('line endings', () => {
+	it('splits on LF and strips one trailing CR per record', () => {
+		expect(splitCsv('a,b\r\nc,d\ne,f\r\n')).toEqual([['a', 'b'], ['c', 'd'], ['e', 'f'], ['']]);
+	});
+
+	it('strips only one CR', () => {
+		expect(splitCsv('a,b\r\r\n')).toEqual([['a', 'b\r'], ['']]);
+	});
+});
+
 describe('known differences from fgetcsv', () => {
+	it('drops a space after a closing quote', () => {
+		// fgetcsv keeps it and gives "abc "; Papa gives "abc" with no error.
+		expect(splitCsv('"abc" ,x')).toEqual([['abc', 'x']]);
+	});
+
 	it('keeps a backslash before a quote literally and ends the field at the quote', () => {
 		// fgetcsv treats \" as an escaped quote; Papa treats the backslash as text.
 		expect(splitCsv('"a\\"b",c')).toEqual([['a\\"b', 'c']]);

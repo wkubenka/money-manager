@@ -68,11 +68,11 @@ With C, the parse rules, matching and import are pure TypeScript, tested in Vite
 
 ### Splitting rows
 
-- `Papa.parse(text, { delimiter: ',', quoteChar: '"', escapeChar: '"', header: false, dynamicTyping: false, skipEmptyLines: false })`. Every option is pinned: Papa auto-detects the delimiter if it isn't given, and a guess other than comma would change the fields and so the codes.
+- `Papa.parse(text, { newline: '\n', delimiter: ',', quoteChar: '"', escapeChar: '"', header: false, dynamicTyping: false, skipEmptyLines: false })`. Every option is pinned: Papa auto-detects the delimiter if it isn't given, and a guess other than comma would change the fields and so the codes. The same goes for the line break: Papa guesses one for the whole file, where `fgetcsv` splits on LF, so `newline` is `'\n'` and one trailing `\r` is stripped from each record's last field, as `fgetcsv` trims the line ending.
 - Strip a leading UTF-8 BOM before parsing. *(My call: PHP kept it, which only broke header detection when the first header was the one needed; data rows and their codes are unaffected.)*
 - Papa returns a trailing `[""]` row when a file ends with a newline, and `[""]` for a blank line where PHP returned `[null]`. The short-row rule below skips both, as PHP did.
 
-**Known differences from `fgetcsv`** (accepted with approach C, documented in the parser's tests): a backslash before a quote inside a quoted field (PHP's escape character); spaces between a delimiter and an opening quote (PHP drops them); text after a closing quote. On such a line the code can differ from the old app's, so the row may be offered again. The author can untick it in the review.
+**Known differences from `fgetcsv`** (accepted with approach C, documented in the parser's tests): a backslash before a quote inside a quoted field (PHP's escape character); spaces between a delimiter and an opening quote (PHP drops them); text after a closing quote; a space after a closing quote (PHP keeps it, `"abc" ,x` gives `abc `; Papa gives `abc`). On such a line the code can differ from the old app's, so the row may be offered again. The author can untick it in the review.
 
 ### Parse rules (a port of `CsvExpenseImporter::parse`)
 
