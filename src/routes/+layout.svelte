@@ -4,6 +4,7 @@
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { onMount } from 'svelte';
 	import { createAppSession } from '$lib/app/bootstrap';
+	import { isFileDrag } from '$lib/expenses/csv/readCsvFile';
 	import { installLifecycle } from '$lib/app/lifecycle';
 	import { installAppMenu } from '$lib/app/menu';
 	import { fileLabel } from '$lib/document/naming';
@@ -57,11 +58,24 @@
 		lastVersion = view.version;
 	});
 
+	// A file dropped outside the import zone must not make the webview load it. Other drags (sorting) are untouched.
+	function ignoreFileDrag(event: DragEvent) {
+		if (isFileDrag(event.dataTransfer?.types)) event.preventDefault();
+	}
+
+	// Outside the import zone a file drag shows the no-drop cursor; the zone stops its own dragover before it gets here.
+	function refuseFileDrag(event: DragEvent) {
+		ignoreFileDrag(event);
+		if (event.dataTransfer && isFileDrag(event.dataTransfer.types)) event.dataTransfer.dropEffect = 'none';
+	}
+
 	$effect(() => {
 		const title = view.kind === 'open' ? `${fileLabel(view.targetPath)} — Astute Money` : 'Astute Money';
 		void getCurrentWindow().setTitle(title);
 	});
 </script>
+
+<svelte:window ondragover={refuseFileDrag} ondrop={ignoreFileDrag} />
 
 {#if startError}
 	<p role="alert" class="p-10 text-[13px] text-vault-red">Astute Money couldn't start: {startError}</p>

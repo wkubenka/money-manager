@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ageOn,
+	expenseDateLabel,
 	isYmd,
 	localToday,
 	monthBounds,
 	monthDayLabel,
 	monthName,
 	monthYearAfter,
+	monthYearLabel,
 } from './dates';
 
 describe('dates', () => {
@@ -44,5 +46,10 @@ describe('dates', () => {
 		expect(isYmd('2026-02-29')).toBe(false);
 		expect(isYmd('2028-02-29')).toBe(true);
 		expect(isYmd('2026-2-1')).toBe(false);
+	});
+	it('monthYearLabel and expenseDateLabel', () => {
+		expect(monthYearLabel('2026-11')).toBe('November 2026');
+		expect(expenseDateLabel('2026-02-10')).toBe('Feb 10, 2026');
+		expect(expenseDateLabel('2026-02-30')).toBe('2026-02-30');
 	});
 });

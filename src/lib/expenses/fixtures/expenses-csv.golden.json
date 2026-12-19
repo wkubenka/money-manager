@@ -1,0 +1,536 @@
+{
+    "floatCast": [
+        {
+            "in": "",
+            "out": 0
+        },
+        {
+            "in": "0",
+            "out": 0
+        },
+        {
+            "in": "0.00",
+            "out": 0
+        },
+        {
+            "in": "12",
+            "out": 12
+        },
+        {
+            "in": "5.50",
+            "out": 5.5
+        },
+        {
+            "in": "-5.50",
+            "out": -5.5
+        },
+        {
+            "in": "1500.99",
+            "out": 1500.99
+        },
+        {
+            "in": "-105.52000",
+            "out": -105.52
+        },
+        {
+            "in": "1e3",
+            "out": 1000
+        },
+        {
+            "in": "1E-2",
+            "out": 0.01
+        },
+        {
+            "in": ".5",
+            "out": 0.5
+        },
+        {
+            "in": "-.5",
+            "out": -0.5
+        },
+        {
+            "in": "+5",
+            "out": 5
+        },
+        {
+            "in": "5.",
+            "out": 5
+        },
+        {
+            "in": "12abc",
+            "out": 12
+        },
+        {
+            "in": "abc",
+            "out": 0
+        },
+        {
+            "in": "(12.00)",
+            "out": 0
+        },
+        {
+            "in": "12.00CR",
+            "out": 12
+        },
+        {
+            "in": "1.2.3",
+            "out": 1.2
+        },
+        {
+            "in": "--5",
+            "out": 0
+        },
+        {
+            "in": "0x1A",
+            "out": 0
+        },
+        {
+            "in": "1e",
+            "out": 1
+        },
+        {
+            "in": "e5",
+            "out": 0
+        },
+        {
+            "in": "-",
+            "out": 0
+        },
+        {
+            "in": ".",
+            "out": 0
+        },
+        {
+            "in": "INF",
+            "out": 0
+        },
+        {
+            "in": "NAN",
+            "out": 0
+        },
+        {
+            "in": "9999999999999999999",
+            "out": 1.0e+19
+        },
+        {
+            "in": "1e308",
+            "out": 1.0e+308
+        },
+        {
+            "in": "1e309",
+            "out": "INF"
+        },
+        {
+            "in": "0.1",
+            "out": 0.1
+        },
+        {
+            "in": "0.7",
+            "out": 0.7
+        }
+    ],
+    "cents": [
+        {
+            "in": "",
+            "out": 0
+        },
+        {
+            "in": "0",
+            "out": 0
+        },
+        {
+            "in": "0.00",
+            "out": 0
+        },
+        {
+            "in": "12",
+            "out": 1200
+        },
+        {
+            "in": "5.50",
+            "out": 550
+        },
+        {
+            "in": "-5.50",
+            "out": 550
+        },
+        {
+            "in": "1500.99",
+            "out": 150099
+        },
+        {
+            "in": "-105.52000",
+            "out": 10552
+        },
+        {
+            "in": "1e3",
+            "out": 100000
+        },
+        {
+            "in": "1E-2",
+            "out": 1
+        },
+        {
+            "in": ".5",
+            "out": 50
+        },
+        {
+            "in": "-.5",
+            "out": 50
+        },
+        {
+            "in": "+5",
+            "out": 500
+        },
+        {
+            "in": "5.",
+            "out": 500
+        },
+        {
+            "in": "12abc",
+            "out": 1200
+        },
+        {
+            "in": "abc",
+            "out": 0
+        },
+        {
+            "in": "(12.00)",
+            "out": 0
+        },
+        {
+            "in": "12.00CR",
+            "out": 1200
+        },
+        {
+            "in": "1.2.3",
+            "out": 120
+        },
+        {
+            "in": "--5",
+            "out": 0
+        },
+        {
+            "in": "0x1A",
+            "out": 0
+        },
+        {
+            "in": "1e",
+            "out": 100
+        },
+        {
+            "in": "e5",
+            "out": 0
+        },
+        {
+            "in": "-",
+            "out": 0
+        },
+        {
+            "in": ".",
+            "out": 0
+        },
+        {
+            "in": "INF",
+            "out": 0
+        },
+        {
+            "in": "NAN",
+            "out": 0
+        },
+        {
+            "in": "9999999999999999999",
+            "out": 3875820019684212736
+        },
+        {
+            "in": "1e308",
+            "out": 0
+        },
+        {
+            "in": "1e309",
+            "out": 0
+        },
+        {
+            "in": "0.1",
+            "out": 10
+        },
+        {
+            "in": "0.7",
+            "out": 70
+        },
+        {
+            "in": "1.005",
+            "out": 101
+        },
+        {
+            "in": "2.675",
+            "out": 268
+        },
+        {
+            "in": "0.125",
+            "out": 13
+        },
+        {
+            "in": "0.005",
+            "out": 1
+        },
+        {
+            "in": "0.004",
+            "out": 0
+        },
+        {
+            "in": "1.955",
+            "out": 196
+        },
+        {
+            "in": "12.34000",
+            "out": 1234
+        },
+        {
+            "in": "-0.015",
+            "out": 2
+        }
+    ],
+    "files": {
+        "capital-one.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 3,
+                "amount": 5,
+                "reference": null,
+                "status": null
+            },
+            "passedFilters": 7,
+            "rows": [
+                {
+                    "date": "2026-11-02",
+                    "merchant": "MAPLE STREET GROCERY",
+                    "cents": 4518,
+                    "referenceNumber": "741524a7b9018f724b2e529c2986fa8e"
+                },
+                {
+                    "date": "2026-11-04",
+                    "merchant": "BLUE HERON COFFEE",
+                    "cents": 675,
+                    "referenceNumber": "82bf5f880a3e8a0eef54864dcdda3ece"
+                },
+                {
+                    "date": "2026-11-09",
+                    "merchant": "NORTHWIND FUEL 0042",
+                    "cents": 3860,
+                    "referenceNumber": "c333c7e70b2c7dad1d726c33170ccf13"
+                },
+                {
+                    "date": "2026-11-12",
+                    "merchant": "ORCHARD HARDWARE",
+                    "cents": 11209,
+                    "referenceNumber": "7ecc50fcacbedcc44df859245ea73554"
+                },
+                {
+                    "date": "2026-11-18",
+                    "merchant": "LANTERN CINEMA",
+                    "cents": 2400,
+                    "referenceNumber": "eb24ac653ab16b63fca26d99af16bf22"
+                }
+            ]
+        },
+        "citi.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 1,
+                "merchant": 2,
+                "amount": 3,
+                "reference": null,
+                "status": 0
+            },
+            "passedFilters": 7,
+            "rows": [
+                {
+                    "date": "2026-11-02",
+                    "merchant": "RIVERSIDE BAKERY",
+                    "cents": 1230,
+                    "referenceNumber": "1a0d0d5753544e79925f2b306d089f18"
+                },
+                {
+                    "date": "2026-11-03",
+                    "merchant": "TWO PINES, HARDWARE",
+                    "cents": 5410,
+                    "referenceNumber": "ad5b7e76d2efcb9aa42146463bc42fa3"
+                },
+                {
+                    "date": "2026-11-05",
+                    "merchant": "THE \"GOLDEN\" KETTLE",
+                    "cents": 825,
+                    "referenceNumber": "d8229a75dc3ce2f079aa7a02c4fbd10b"
+                },
+                {
+                    "date": "2026-11-06",
+                    "merchant": "CAFÉ DU MONDE",
+                    "cents": 1450,
+                    "referenceNumber": "21b0ba2770628f3d741bcb39c3ad7694"
+                },
+                {
+                    "date": "2026-11-08",
+                    "merchant": "METRO TRANSIT PASS",
+                    "cents": 500,
+                    "referenceNumber": "60411aea088c95ff8050102260ec2723"
+                },
+                {
+                    "date": "2026-11-08",
+                    "merchant": "METRO TRANSIT PASS",
+                    "cents": 500,
+                    "referenceNumber": "8ba78c33cdd255549d9ea66f8c69cf39"
+                }
+            ]
+        },
+        "desert-financial.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 1,
+                "merchant": 8,
+                "amount": 5,
+                "reference": 7,
+                "status": null
+            },
+            "passedFilters": 5,
+            "rows": [
+                {
+                    "date": "2026-12-01",
+                    "merchant": "CEDAR GROVE MARKET",
+                    "cents": 4250,
+                    "referenceNumber": "1000000001"
+                },
+                {
+                    "date": "2026-12-02",
+                    "merchant": "STREAMLINE MUSIC",
+                    "cents": 999,
+                    "referenceNumber": "1000000002"
+                },
+                {
+                    "date": "2026-12-04",
+                    "merchant": "SUNSET UTILITIES",
+                    "cents": 12000,
+                    "referenceNumber": "1000000004"
+                },
+                {
+                    "date": "2026-12-05",
+                    "merchant": "CORNER DELI",
+                    "cents": 325,
+                    "referenceNumber": "1000000005"
+                }
+            ]
+        },
+        "edge-cases.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 1,
+                "amount": 2,
+                "reference": 3,
+                "status": null
+            },
+            "passedFilters": 5,
+            "rows": [
+                {
+                    "date": "2026-03-01",
+                    "merchant": "BIG PURCHASE",
+                    "cents": 150099,
+                    "referenceNumber": "EC-1"
+                },
+                {
+                    "date": "2026-03-03",
+                    "merchant": "ZERO REF",
+                    "cents": 1200,
+                    "referenceNumber": "edc30cf569828efb56070759e81ff5f5"
+                },
+                {
+                    "date": "2026-03-04",
+                    "merchant": "BLANK REF",
+                    "cents": 725,
+                    "referenceNumber": "40a369a3f1b46ad9a2f8da48db456d73"
+                },
+                {
+                    "date": "2026-03-06",
+                    "merchant": "PLAIN ROW",
+                    "cents": 350,
+                    "referenceNumber": "EC-6"
+                }
+            ]
+        },
+        "mixed-crlf-header.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 3,
+                "amount": 5,
+                "reference": null,
+                "status": null
+            },
+            "passedFilters": 4,
+            "rows": [
+                {
+                    "date": "2026-10-02",
+                    "merchant": "ELM STREET BAKERY",
+                    "cents": 840,
+                    "referenceNumber": "6c6de555cb40428718628eb576daa901"
+                },
+                {
+                    "date": "2026-10-04",
+                    "merchant": "RIVERSIDE BOOKS",
+                    "cents": 2315,
+                    "referenceNumber": "4a1d9ed29fdd21fc18cedf0e95792617"
+                },
+                {
+                    "date": "2026-10-07",
+                    "merchant": "PINE HILL FUEL 0007",
+                    "cents": 4120,
+                    "referenceNumber": "78742006ce47e7bd773bdc803f9b59e2"
+                },
+                {
+                    "date": "2026-10-09",
+                    "merchant": "HARBOR LAUNDRY",
+                    "cents": 1200,
+                    "referenceNumber": "10f93f4ea683f61a88611c6f30735922"
+                }
+            ]
+        },
+        "mixed-crlf-rows.csv": {
+            "feedback": null,
+            "columns": {
+                "date": 0,
+                "merchant": 3,
+                "amount": 5,
+                "reference": null,
+                "status": null
+            },
+            "passedFilters": 4,
+            "rows": [
+                {
+                    "date": "2026-10-02",
+                    "merchant": "ELM STREET BAKERY",
+                    "cents": 840,
+                    "referenceNumber": "6c6de555cb40428718628eb576daa901"
+                },
+                {
+                    "date": "2026-10-04",
+                    "merchant": "RIVERSIDE BOOKS",
+                    "cents": 2315,
+                    "referenceNumber": "4a1d9ed29fdd21fc18cedf0e95792617"
+                },
+                {
+                    "date": "2026-10-07",
+                    "merchant": "PINE HILL FUEL 0007",
+                    "cents": 4120,
+                    "referenceNumber": "78742006ce47e7bd773bdc803f9b59e2"
+                },
+                {
+                    "date": "2026-10-09",
+                    "merchant": "HARBOR LAUNDRY",
+                    "cents": 1200,
+                    "referenceNumber": "10f93f4ea683f61a88611c6f30735922"
+                }
+            ]
+        }
+    }
+}
