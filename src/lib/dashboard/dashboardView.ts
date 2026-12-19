@@ -1,7 +1,6 @@
 // Every string, flag and number the Dashboard cards show (reference §3.2 to §3.6). Components hold no rules.
 
-import { calculatePayoff } from '../debt/payoff';
-import { monthDayLabel, monthYearAfter, type Ymd } from '../format/dates';
+import { monthDayLabel, type Ymd } from '../format/dates';
 import { formatCents, rawDollars } from '../format/money';
 import { floatToString, numberFormat, phpRound } from '../format/phpMath';
 import type { Account } from '../netWorth/accounts';
@@ -98,43 +97,6 @@ export function emergencyFundView(
 		runwayText: runwayText(balance, fixedCosts),
 		runwayRed: balance / fixedCosts < goalMonths / 2,
 		barPercent: Math.max(0, Math.min(100, (balance / (fixedCosts * goalMonths)) * 100))
-	};
-}
-
-export function debtFreeView(
-	accounts: Account[],
-	plan: Plan | null,
-	today: Ymd
-):
-	| null
-	| { kind: 'needsItem'; href: string }
-	| { kind: 'payoff'; remainingText: string; dateText: string } {
-	const eligible = accounts.filter(
-		(a) => a.category === 'debt' && a.balance > 0 && a.minimumPayment !== null && a.interestRate !== null
-	);
-	if (eligible.length === 0) return null;
-
-	const item = plan?.items.find((i) => i.category === 'fixed_costs' && i.name === 'Debt Payments');
-	const monthlyPayment = item?.amount ?? 0;
-	if (monthlyPayment <= 0) {
-		return { kind: 'needsItem', href: plan ? `/spending-plans/${plan.id}/edit` : '/spending-plans' };
-	}
-
-	const result = calculatePayoff(
-		eligible.map((a) => ({
-			balance: a.balance,
-			interestRate: a.interestRate as number,
-			minimumPayment: a.minimumPayment as number
-		})),
-		monthlyPayment
-	);
-	if (!result) return null;
-
-	const totalDebt = eligible.reduce((sum, a) => sum + a.balance, 0);
-	return {
-		kind: 'payoff',
-		remainingText: `${rawDollars(totalDebt)} remaining`,
-		dateText: monthYearAfter(today, result.monthsToPayoff)
 	};
 }
 

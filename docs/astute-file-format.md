@@ -279,7 +279,6 @@ These figures are never stored. Another program that shows them has to calculate
 - **Age** is whole years from `date_of_birth` to today; a birthday today counts.
 - **Retirement projection.** There is none without a birthday or retirement age, or when `retirement_age` is at or below the age. The monthly rate is (1 + `expected_return` ÷ 100)^(1/12) − 1. Over (`retirement_age` − age) × 12 months, the Investments accounts' balance grows at that rate while the current plan's Investments total plus its `pre_tax_investments` is added each month. The result is rounded half away from zero to whole cents. At a rate of 0 it is the balance plus all the contributions.
 - **Safe monthly withdrawal** = the projection × `withdrawal_rate` ÷ 100 ÷ 12, rounded half away from zero to whole cents. It is 0 when the rate is 0.
-- **Debt Free date.** The debts with a balance above 0, a `minimum_payment` and an `interest_rate` are paid off by the avalanche method (highest APR first) in `src/lib/debt/payoff.ts`, with the current plan's fixed-cost item named "Debt Payments" as the monthly payment. The date is that many months after today, as a month and year. There is none without that item or with no such debts.
 
 ## Reading and writing the file safely
 

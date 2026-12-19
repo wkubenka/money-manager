@@ -11,7 +11,7 @@
 	import { commitQueue } from '../ui/commitQueue';
 	import { focusLeft } from '../ui/focusLatch';
 	import type { Plan } from '../spending/plans';
-	import { debtFreeView, emergencyFundView, retirementView } from './dashboardView';
+	import { emergencyFundView, retirementView } from './dashboardView';
 
 	let {
 		accounts,
@@ -35,7 +35,6 @@
 
 	const db = getSession().pinnedDb();
 	const fund = $derived(emergencyFundView(accounts, plan, profile.emergencyFundMonths));
-	const debt = $derived(debtFreeView(accounts, plan, today));
 	const retirement = $derived(
 		retirementView(profile, categoryTotals(accounts).investments, plan, today, {
 			focusInside: focusInEditor,
@@ -186,30 +185,6 @@
 				</div>
 			{/if}
 		</div>
-
-		{#if debt}
-			<div class="h-px bg-vault-card-bd"></div>
-			{#if debt.kind === 'payoff'}
-				<!-- No link until the Debt Payoff page is built (issue #23). -->
-				<div class="py-3.5">
-					<div class="mb-1.5 flex items-baseline justify-between">
-						{@render label('bg-vault-warm', 'Debt Free')}
-						<span class="text-[11px] text-vault-red">{debt.remainingText}</span>
-					</div>
-					<div class="flex items-baseline justify-between">
-						<span class="font-display text-[24px] text-vault-warm">{debt.dateText}</span>
-						<span class="text-[10px] text-vault-muted">on current plan</span>
-					</div>
-				</div>
-			{:else}
-				<a href={debt.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
-					<div class="mb-1.5">{@render label('bg-vault-warm', 'Debt Free')}</div>
-					<div class="text-[12px] text-vault-muted">
-						Add a "Debt Payments" item to your spending plan to see your payoff date.
-					</div>
-				</a>
-			{/if}
-		{/if}
 
 		<div class="h-px bg-vault-card-bd"></div>
 		{#if retirement.card.kind === 'projection'}

@@ -49,7 +49,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/windfall/` — the windfall split and its panel
 - `src/lib/netWorth/` — Net Worth accounts (data access, form validation, net worth math, page data) and the account category card
 - `src/lib/profile/` — the single-row profile (birthday, retirement age, return, withdrawal rate), retirement projection and form validation, and the retirement card and editor
-- `src/lib/debt/` — the debt payoff calculator (snowball and avalanche), used by the Dashboard's debt-free date
+- `src/lib/debt/` — the debt payoff calculator (snowball and avalanche), ported and checked against the old app; nothing uses it until the Debt Payoff page is built (issue #23)
 - `src/lib/dashboard/` — the Dashboard's data access and view models, and its hero, Spending Plan, Critical Numbers and Recent Expenses cards
 - `src/lib/expenses/` — expenses and accounts data access, lists and totals, form checks, page data and view text, and the page components (tabs, month summary card, first-account card, account header, add form, list, rows, the import modal and the other modals)
 - `src/lib/expenses/csv/` — bank CSV splitting and parsing (Papa Parse), PHP-compatible amount, trim and date helpers, reference numbers (xxh128 via hash-wasm), review and import, reading the file (size check, UTF-8 decode, drag detection)
