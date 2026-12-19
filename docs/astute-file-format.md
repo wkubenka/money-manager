@@ -22,7 +22,7 @@ The file usually lives on a network share (SMB) and may be open in Astute on mor
 | Astute deletes its leftover temp files after | 5 minutes |
 | Spending plans | at most `6` |
 | Items per category in a plan | at most `15` |
-| Saved debt scenarios | at most 4 (with the unsaved "Current Plan" scenario, Astute shows 5) |
+| Saved debt scenarios | at most 4 (the old app showed them with an unsaved "Current Plan" scenario, 5 in all) |
 
 ## How Astute opens a file
 
@@ -187,7 +187,7 @@ One row. How to split unexpected money, such as a bonus.
 
 ### `debt_scenarios`
 
-Saved debt payoff scenarios, each compared against the debts in `net_worth_accounts`. Astute also shows a "Current Plan" scenario that isn't stored.
+Saved debt payoff scenarios, each compared against the debts in `net_worth_accounts`. The old app also showed a "Current Plan" scenario that isn't stored. Astute keeps these rows, and imports them from a backup, but doesn't show or change them yet: its Debt Payoff page isn't built.
 
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -279,7 +279,6 @@ These figures are never stored. Another program that shows them has to calculate
 - **Age** is whole years from `date_of_birth` to today; a birthday today counts.
 - **Retirement projection.** There is none without a birthday or retirement age, or when `retirement_age` is at or below the age. The monthly rate is (1 + `expected_return` ÷ 100)^(1/12) − 1. Over (`retirement_age` − age) × 12 months, the Investments accounts' balance grows at that rate while the current plan's Investments total plus its `pre_tax_investments` is added each month. The result is rounded half away from zero to whole cents. At a rate of 0 it is the balance plus all the contributions.
 - **Safe monthly withdrawal** = the projection × `withdrawal_rate` ÷ 100 ÷ 12, rounded half away from zero to whole cents. It is 0 when the rate is 0.
-- **Debt Free date.** The debts with a balance above 0, a `minimum_payment` and an `interest_rate` are paid off by the avalanche method (highest APR first) in `src/lib/debt/payoff.ts`, with the current plan's fixed-cost item named "Debt Payments" as the monthly payment. The date is that many months after today, as a month and year. There is none without that item or with no such debts.
 
 ## Reading and writing the file safely
 
@@ -504,7 +503,7 @@ Then put the file on the share the way [Writing](#writing) publishes one: copy i
 
 - The script in [Creating a new file](#creating-a-new-file) must build the same database Astute builds for a new file: the same schema SQL (tables, columns, constraints, indexes, triggers and views), the same starting rows, `user_version` and `application_id`.
 - The tables, relationships, indexes and allowed values above must match the schema and the code.
-- The quick reference's numbers must match the code, except the debt scenario limit, which comes from the old app until Debt Payoff is ported.
+- The quick reference's numbers must match the code, except the debt scenario limit, which comes from the old app until Astute has a Debt Payoff page.
 - Every schema version must have a row in the version history.
 
 The meanings, rules and file protocol are not checked, so update them by hand when they change.

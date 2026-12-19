@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../testing/fixtures/net-worth-dashboard.golden.json';
-import { calculatePayoff } from '../debt/payoff';
-import { monthYearAfter } from '../format/dates';
 import type { Account } from '../netWorth/accounts';
 import { categoryTotals, netWorthOf, netWorthText } from '../netWorth/netWorthMath';
 import type { Profile } from '../profile/profile';
 import type { SpendingCategory } from '../spending/category';
 import type { Plan, PlanItem } from '../spending/plans';
 import {
-	debtFreeView,
 	emergencyFundView,
 	pillText,
 	planCardRows,
@@ -362,88 +359,6 @@ describe('retirement (tests 33, 34, 36)', () => {
 		});
 		expect(v.editorShown).toBe(true);
 		expect(v.card.kind).toBe('projection');
-	});
-});
-
-describe('debt free card (tests 49, 50, 51)', () => {
-	const card = (over: Partial<Account> = {}) =>
-		account({
-			category: 'debt',
-			name: 'Credit Card',
-			balance: 500000,
-			minimumPayment: 15000,
-			interestRate: 20,
-			...over
-		});
-	const debtPlan = (amount = 50000) =>
-		makePlan({ items: [item('fixed_costs', amount, 'Debt Payments')] });
-
-	it('shows the payoff date and remaining (test 49)', () => {
-		const result = calculatePayoff([{ balance: 500000, interestRate: 20, minimumPayment: 15000 }], 50000);
-		const v = debtFreeView([card()], debtPlan(), TODAY);
-		expect(v).toEqual({
-			kind: 'payoff',
-			remainingText: '$5,000 remaining',
-			dateText: monthYearAfter(TODAY, result!.monthsToPayoff)
-		});
-		expect(result!.monthsToPayoff).toBeGreaterThan(0);
-	});
-
-	it('is hidden with no debts (test 50)', () => {
-		expect(debtFreeView([account({ category: 'savings', balance: 5 })], debtPlan(), TODAY)).toBeNull();
-	});
-
-	it('asks for a Debt Payments item (test 51)', () => {
-		const plan = makePlan({ id: 12, items: [item('fixed_costs', 100000, 'Rent')] });
-		const loan = card({ name: 'Student Loan', balance: 2000000, minimumPayment: 20000, interestRate: 6.5 });
-		expect(debtFreeView([loan], plan, TODAY)).toEqual({
-			kind: 'needsItem',
-			href: '/spending-plans/12/edit'
-		});
-	});
-
-	it('asks for an item with a zero amount, or no current plan', () => {
-		expect(debtFreeView([card()], debtPlan(0), TODAY)).toEqual({
-			kind: 'needsItem',
-			href: '/spending-plans/7/edit'
-		});
-		expect(debtFreeView([card()], null, TODAY)).toEqual({ kind: 'needsItem', href: '/spending-plans' });
-	});
-
-	it('ignores a Debt Payments item outside Fixed Costs', () => {
-		const plan = makePlan({ items: [item('savings', 50000, 'Debt Payments')] });
-		expect(debtFreeView([card()], plan, TODAY)).toEqual({
-			kind: 'needsItem',
-			href: '/spending-plans/7/edit'
-		});
-	});
-
-	it('debts lacking APR or minimum are not eligible', () => {
-		expect(debtFreeView([card({ interestRate: null })], debtPlan(), TODAY)).toBeNull();
-		expect(debtFreeView([card({ minimumPayment: null })], debtPlan(), TODAY)).toBeNull();
-		expect(debtFreeView([card({ balance: 0 })], debtPlan(), TODAY)).toBeNull();
-	});
-
-	it('a 0% APR with a 0 minimum is eligible', () => {
-		const v = debtFreeView([card({ interestRate: 0, minimumPayment: 0, balance: 100000 })], debtPlan(), TODAY);
-		expect(v).toEqual({
-			kind: 'payoff',
-			remainingText: '$1,000 remaining',
-			dateText: monthYearAfter(TODAY, 2)
-		});
-	});
-
-	it('a debt never paid off shows a date 30 years out', () => {
-		// 24% on $100,000 accrues $2,000 a month; a $100 payment never covers it.
-		const loan = card({ balance: 10000000, interestRate: 24, minimumPayment: 10000 });
-		const v = debtFreeView([loan], debtPlan(10000), TODAY);
-		expect(v).toMatchObject({ kind: 'payoff', dateText: 'Dec 2056' });
-	});
-
-	it('total remaining counts eligible debts only', () => {
-		const ineligible = card({ name: 'Mystery', balance: 900000, interestRate: null });
-		const v = debtFreeView([card(), ineligible], debtPlan(), TODAY);
-		expect(v).toMatchObject({ kind: 'payoff', remainingText: '$5,000 remaining' });
 	});
 });
 

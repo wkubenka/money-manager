@@ -192,7 +192,7 @@ The builder reads each current page and service and ports behavior exactly. The 
 - **Spending plans** (`spending-plans/*`): list with set-current / copy (`CopySpendingPlan`) / delete; create; edit with inline item CRUD, drag-sort, gross income, pre-tax investments, fixed-costs miscellaneous buffer %, per-category totals/percentages and ideal-range health (`SpendingCategory`).
 - **Net worth** (`net-worth/*`): inline CRUD by category, totals (Assets + Investments + Savings − Debt via `AccountCategory::isDeducted`), emergency fund flag, debt fields (minimum payment, interest rate).
 - **Expenses** (`expenses/*`): tabs per account plus Uncategorized; add/edit/delete; account management; CSV import via `CsvExpenseImporter` (column detection, deduplication by reference number, match review, select rows); auto-categorization from the most recent expense with the same merchant; bulk-categorize-same-merchant modal.
-- **Debt payoff** (`debt-payoff/*`, `DebtPayoffCalculator`): persisted scenarios with sort order; avalanche/snowball with tiebreakers; extra monthly payment; lump sum at a given month; timeline and payoff order. Nav item appears only when debts exist.
+- **Debt payoff** (`debt-payoff/*`, `DebtPayoffCalculator`): persisted scenarios with sort order; avalanche/snowball with tiebreakers; extra monthly payment; lump sum at a given month; timeline and payoff order. Nav item appears only when debts exist. *Deferred on 2026-12-19: the new app has no Debt Payoff page yet (issue #23), and the Dashboard's Debt Free date was removed with it. The ported calculator is kept for the page.*
 - **Settings**: the **Data** page becomes a **File** page: current file path and server, Reconnect, Show in Finder, Save As…, Import from backup. Privacy Policy page is kept as a static page.
 - **Read-only mode** applies across every page: all create/edit/delete/sort/import controls are disabled while the banner is shown.
 - **Dark only** *(my call)*: the Vault palette in `resources/css/app.css` is dark-only today. Choosing "Light" in Appearance only turns Flux's inputs, modals and dropdowns light on top of dark pages. The new app ships dark-only and drops the Appearance setting. A real light theme would be a redesign (non-goal).
@@ -249,7 +249,7 @@ During the Expenses port, the builder asks the author for one or two real CSV ex
    - Read-only fallback and reconnect.
    - Launch flow, File menu, JSON import.
    - Run the manual checks on the real SMB share with both Macs, including the macOS permission check after an update.
-3. **Port features** page by page: Net worth → Spending plans → Dashboard → Expenses (incl. CSV import) → Debt payoff → Settings. Port tests alongside each.
+3. **Port features** page by page: Net worth → Spending plans → Dashboard → Expenses (incl. CSV import) → Debt payoff (deferred, issue #23) → Settings. Port tests alongside each.
 4. **Release:** updater, tag-based builds, switchover on the repo, docs and site updates.
 
 ## Left to the builder

@@ -231,8 +231,8 @@ describe(DOC_PATH, () => {
   });
 
   it('lists the values the code allows in each coded column', () => {
-    // Net Worth and Debt Payoff aren't ported yet, so their values come from the backup format, which mirrors the
-    // old app. Point these at the app's own constants once those features land.
+    // These two come from the backup format, which mirrors the old app. Astute has no Debt Payoff page yet (issue #23),
+    // so no app constant lists the strategies; point both at the app's own constants when that page lands.
     const backup = BackupSchema.shape;
     const fromCode: Record<string, string[]> = {
       'spending_plan_items.category': [...PLANNED_CATEGORIES],
