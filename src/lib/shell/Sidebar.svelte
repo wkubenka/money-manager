@@ -1,50 +1,20 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { localEdits } from '../app/localEdits';
-	import { getSession } from '../app/sessionContext';
-	import { DocumentChangedError } from '../document/errors';
 	import type { OpenView } from '../document/sessionTypes';
 	import Icon from '../ui/Icon.svelte';
 	import StatusIndicator from './StatusIndicator.svelte';
 
 	let { view }: { view: OpenView } = $props();
-	const session = getSession();
-
-	let hasDebt = $state(false);
-
-	// Re-runs when the data reloads (`version`), when a different file opens (`targetPath`) and after local edits.
-	$effect(() => {
-		void view.version;
-		void view.targetPath;
-		// Also after this window's own account adds and removes.
-		void $localEdits;
-		let live = true;
-		session.db
-			.select("SELECT EXISTS(SELECT 1 FROM net_worth_accounts WHERE category = 'debt') AS has_debt")
-			.then((rows) => {
-				if (live) hasDebt = Number(rows[0]?.has_debt) === 1;
-			})
-			.catch((e) => {
-				// Another file opened before the check ran: the effect runs again for it.
-				if (e instanceof DocumentChangedError) return;
-				console.error('Astute Money: could not check for debt accounts.', e);
-			});
-		return () => {
-			live = false;
-		};
-	});
 
 	type Item = { label: string; icon: string; href: string };
 	type Group = { heading?: string; items: Item[] };
 
-	const groups: Group[] = $derived([
+	// Debt Payoff isn't built yet (issue #23); its link went here, shown only when a debt account exists.
+	const groups: Group[] = [
 		{ items: [{ label: 'Dashboard', icon: 'squares-2x2', href: '/' }] },
 		{
 			heading: 'Plan',
-			items: [
-				{ label: 'Spending Plans', icon: 'queue-list', href: '/spending-plans' },
-				...(hasDebt ? [{ label: 'Debt Payoff', icon: 'clock', href: '/debt-payoff' }] : [])
-			]
+			items: [{ label: 'Spending Plans', icon: 'queue-list', href: '/spending-plans' }]
 		},
 		{
 			heading: 'Track',
@@ -53,7 +23,7 @@
 				{ label: 'Expenses', icon: 'credit-card', href: '/expenses' }
 			]
 		}
-	]);
+	];
 
 	function current(href: string): boolean {
 		const path = page.url.pathname;

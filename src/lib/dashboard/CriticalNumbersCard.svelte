@@ -190,7 +190,8 @@
 		{#if debt}
 			<div class="h-px bg-vault-card-bd"></div>
 			{#if debt.kind === 'payoff'}
-				<a href="/debt-payoff" class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
+				<!-- No link until the Debt Payoff page is built (issue #23). -->
+				<div class="py-3.5">
 					<div class="mb-1.5 flex items-baseline justify-between">
 						{@render label('bg-vault-warm', 'Debt Free')}
 						<span class="text-[11px] text-vault-red">{debt.remainingText}</span>
@@ -199,7 +200,7 @@
 						<span class="font-display text-[24px] text-vault-warm">{debt.dateText}</span>
 						<span class="text-[10px] text-vault-muted">on current plan</span>
 					</div>
-				</a>
+				</div>
 			{:else}
 				<a href={debt.href} class="-mx-2 block rounded-md px-2 py-3.5 transition-colors hover:bg-vault-card-hov">
 					<div class="mb-1.5">{@render label('bg-vault-warm', 'Debt Free')}</div>

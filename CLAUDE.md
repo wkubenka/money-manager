@@ -30,7 +30,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 ## Document model rules
 
 - Never open the share path with SQLite. SQLite only opens a local working copy; the file on the share is only copied and atomically published.
-- Features write only through the `DocumentSession`'s database. Pages and components take `session.pinnedDb()` once at init; it refuses any call made after another file opens or the file closes. `session.db` is the older per-call handle, still used by a few read-only callers (Sidebar, the file settings page).
+- Features write only through the `DocumentSession`'s database. Pages and components take `session.pinnedDb()` once at init; it refuses any call made after another file opens or the file closes. `session.db` is the older per-call handle, still used by one read-only caller, the file settings page.
 - Read-only mode raises `ReadOnlyError` on any write.
 - Released `MIGRATIONS` steps are frozen. A step is released once it's merged to `main`. `migrate()` runs only the steps above a file's `user_version`, so an edit to a released step never reaches files already at that version. `src/lib/document/schemaSnapshots.test.ts` checks each step's statements, and what steps 1 to N build, against `src/lib/document/schema-snapshots/v<N>.sql`. A schema change is a new step: add it, write its snapshot with `WRITE_NEW_SCHEMA_SNAPSHOTS=1 npx vitest run src/lib/document/schemaSnapshots.test.ts` (it never overwrites an existing one), read and commit the snapshot, and update the file-format doc. To change a step that isn't released yet, delete its snapshot and write it again. Try a draft step on a copy of a file, never on a real one: once the step changes, the file it migrated is at a version no build reproduces.
 - `docs/astute-file-format.md` documents the `.astute` file for other programs. A schema change (a new step in `MIGRATIONS`) must update its new-file script, tables and Version history; `src/lib/document/fileFormat.test.ts` checks those, plus the quick reference's timings and limits, against the code. It doesn't check the prose: update the meanings, rules and the lock, save and open protocol by hand when they change.
@@ -49,14 +49,14 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/windfall/` — the windfall split and its panel
 - `src/lib/netWorth/` — Net Worth accounts (data access, form validation, net worth math, page data) and the account category card
 - `src/lib/profile/` — the single-row profile (birthday, retirement age, return, withdrawal rate), retirement projection and form validation, and the retirement card and editor
-- `src/lib/debt/` — the debt payoff calculator (snowball and avalanche)
+- `src/lib/debt/` — the debt payoff calculator (snowball and avalanche), used by the Dashboard's debt-free date
 - `src/lib/dashboard/` — the Dashboard's data access and view models, and its hero, Spending Plan, Critical Numbers and Recent Expenses cards
 - `src/lib/expenses/` — expenses and accounts data access, lists and totals, form checks, page data and view text, and the page components (tabs, month summary card, first-account card, account header, add form, list, rows, the import modal and the other modals)
 - `src/lib/expenses/csv/` — bank CSV splitting and parsing (Papa Parse), PHP-compatible amount, trim and date helpers, reference numbers (xxh128 via hash-wasm), review and import, reading the file (size check, UTF-8 decode, drag detection)
 - `src/lib/visions/` — Rich Life Vision data access (visions and categories, reordering) and its category card and sortable list
 - `src/lib/forms/` — shared form field validation (name length, required and optional amounts, `TOO_LARGE`)
 - `src/lib/format/{phpMath,dates}.ts` — PHP-compatible `round`, `number_format` and decimal casts, and calendar-date helpers (age, month bounds and labels) matching the old app
-- `src/routes/` — SvelteKit pages (Dashboard, Spending Plans, Net Worth and Expenses are ported; the other feature pages are placeholders until ported)
+- `src/routes/` — SvelteKit pages (Dashboard, Spending Plans, Net Worth, Expenses and Settings). The Debt Payoff page isn't built: it was deferred to issue #23
 - `site/` — static marketing site
 - `docs/astute-file-format.md` — the `.astute` file format, for anyone writing another program that reads or writes it
 - `docs/superpowers/` — design specs and plans

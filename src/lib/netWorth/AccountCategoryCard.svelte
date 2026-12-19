@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { attempt } from '../app/fileActions';
-	import { noteLocalEdit } from '../app/localEdits';
 	import { getSession } from '../app/sessionContext';
 	import { rawDollars } from '../format/money';
 	import Button from '../ui/Button.svelte';
@@ -151,10 +150,7 @@
 				await addAccount(db, result.values);
 				added = true;
 			});
-			if (added) {
-				addFields = { ...EMPTY_ACCOUNT_FIELDS };
-				noteLocalEdit();
-			}
+			if (added) addFields = { ...EMPTY_ACCOUNT_FIELDS };
 			await onchange();
 		});
 		if (added) {
@@ -179,7 +175,6 @@
 				await removeAccount(db, id);
 				removed = true;
 			});
-			if (removed) noteLocalEdit();
 			confirmingRemove = false;
 			await onchange();
 		});

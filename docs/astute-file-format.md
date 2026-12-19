@@ -22,7 +22,7 @@ The file usually lives on a network share (SMB) and may be open in Astute on mor
 | Astute deletes its leftover temp files after | 5 minutes |
 | Spending plans | at most `6` |
 | Items per category in a plan | at most `15` |
-| Saved debt scenarios | at most 4 (with the unsaved "Current Plan" scenario, Astute shows 5) |
+| Saved debt scenarios | at most 4 (the old app showed them with an unsaved "Current Plan" scenario, 5 in all) |
 
 ## How Astute opens a file
 
@@ -187,7 +187,7 @@ One row. How to split unexpected money, such as a bonus.
 
 ### `debt_scenarios`
 
-Saved debt payoff scenarios, each compared against the debts in `net_worth_accounts`. Astute also shows a "Current Plan" scenario that isn't stored.
+Saved debt payoff scenarios, each compared against the debts in `net_worth_accounts`. The old app also showed a "Current Plan" scenario that isn't stored. Astute keeps these rows, and imports them from a backup, but doesn't show or change them yet: its Debt Payoff page isn't built.
 
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -504,7 +504,7 @@ Then put the file on the share the way [Writing](#writing) publishes one: copy i
 
 - The script in [Creating a new file](#creating-a-new-file) must build the same database Astute builds for a new file: the same schema SQL (tables, columns, constraints, indexes, triggers and views), the same starting rows, `user_version` and `application_id`.
 - The tables, relationships, indexes and allowed values above must match the schema and the code.
-- The quick reference's numbers must match the code, except the debt scenario limit, which comes from the old app until Debt Payoff is ported.
+- The quick reference's numbers must match the code, except the debt scenario limit, which comes from the old app until Astute has a Debt Payoff page.
 - Every schema version must have a row in the version history.
 
 The meanings, rules and file protocol are not checked, so update them by hand when they change.
