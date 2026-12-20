@@ -39,7 +39,8 @@
   "plugins": {
     "updater": {
       "endpoints": ["https://github.com/wkubenka/money-manager/releases/latest/download/latest.json"],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyM0ZCMUFCM0FEMjlFQTYKUldTbW50STZxN0UvWWw0NURLQm4vaHhjcEQxQi9Obkdhbk5UMFBwd0I1dm1nNXR3dFZxaTFLYmQK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyM0ZCMUFCM0FEMjlFQTYKUldTbW50STZxN0UvWWw0NURLQm4vaHhjcEQxQi9Obkdhbk5UMFBwd0I1dm1nNXR3dFZxaTFLYmQK",
+      "requireSignedVersion": true
     }
   }
 }
