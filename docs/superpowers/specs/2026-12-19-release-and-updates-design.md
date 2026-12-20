@@ -8,7 +8,7 @@ The author still uses the old Electron app every day. Phase 4 ends that. Both of
 
 ## Goals
 
-- **Release build.** Pushing a `v*` tag builds a universal macOS `.dmg` plus the updater bundle and publishes them as a **draft** GitHub Release.
+- **Release build.** Pushing a `v*` tag builds a universal macOS `.dmg` plus the updater bundle and publishes them as a GitHub Release. The author decided on 2026-12-20 that releases don't start as drafts: a tag goes live with no step by hand.
 - **Updates in the app.** The author chose a banner plus a menu item. The app checks for updates, shows a banner when one exists, and has **Astute Money → Check for Updates…**. "Update and restart" saves the file and releases its lock the way Quit does, then installs and relaunches.
 - **Switchover.** The author approved the order in [Switchover](#switchover). It moves the author's data and both Macs to v2 without risking the data.
 - **Docs and site.** The README, CLAUDE.md, the in-app privacy page and the marketing site describe the new app.
@@ -25,7 +25,7 @@ The author still uses the old Electron app every day. Phase 4 ends that. Both of
 These would make the release a failure even if it technically works:
 
 - **An update that loses work.** Restarting must not lose unsaved changes or leave a lock on the share that blocks the other Mac.
-- **An untried release reaching the other Mac.** No release reaches the other Mac's updater before the author has tried it.
+- **A release that fails its checks reaching either Mac.** A release goes live on its own, so the release run's tests and version guard are the gate.
 - **A surprise for the old app.** The old app must not update itself into v2 or break in a way that matters.
 - **Privacy text that's no longer true.** For example, text saying data stays "on your computer", or that the app contacts nothing.
 - **Real financial data in the repo.** The author's backup file never enters the repository, which is public.
@@ -54,11 +54,11 @@ The author said "go for it" after I named approach 1.
 - **It tests before it builds.** It runs the CI steps first (`npm ci`, `npm run check`, `npm test`, `cargo test`), so a tag on an untested commit can't ship. It also fails unless the tag equals `v` + the version in `tauri.conf.json`, `package.json` and `Cargo.toml`.
 - **Universal build.** It installs the Rust targets `aarch64-apple-darwin` and `x86_64-apple-darwin`, then runs `tauri-action` with `--target universal-apple-darwin`.
 - **Bundle settings.** `bundle.targets` becomes `["app", "dmg"]`, and `bundle.createUpdaterArtifacts` becomes `true`.
-- **A draft release.** `tauri-action` creates a draft release named `Astute Money v<version>`. The draft holds:
+- **The release.** The run publishes a release named `Astute Money v<version>`, with no step by hand. It holds:
   - the `.dmg`;
   - the `.app.tar.gz` and its `.sig`;
   - `latest.json`.
-- **Publishing is the gate.** `releases/latest` ignores drafts, so nothing reaches any updater until the author publishes the draft by hand.
+- **It becomes the latest only when complete** *(my call)*. The release is published only after every file above is uploaded, so an updater never finds a latest release without `latest.json`, and a run that fails partway publishes nothing. For example, `tauri-action` uploads to a draft and the workflow's last step publishes it. `releases/latest` ignores drafts.
 - **Secrets.** The signing secrets are passed to `tauri-action`, which also uses the default `GITHUB_TOKEN`.
 - **Release notes:** builder's call. GitHub's generated notes are fine, or a single line.
 
@@ -127,8 +127,8 @@ The author approved this order on 2026-12-19:
    - The author gives Claude the public key (`~/.tauri/astute-money.key.pub`) to commit.
 3. **Release v2.0.0.**
    - The author, or Claude when asked, pushes the tag `v2.0.0`.
-   - The draft appears. The author downloads the `.dmg` on one Mac, installs it, and does a first launch with System Settings → Privacy & Security → **Open Anyway**.
-   - Once it opens and works, the author publishes the draft.
+   - The release publishes when the run finishes. The author downloads the `.dmg` on one Mac, installs it, and does a first launch with System Settings → Privacy & Security → **Open Anyway**.
+   - If it doesn't open or work, the fix ships as the next version. Nothing updates to v2.0.0 on its own, because the old app's updater can't install it.
 4. **Install v2 on both Macs.** This replaces the old app on each. Its data folder stays.
    - **Exception: the Mac whose old app holds the author's data.** Do step 6's export there before installing v2, because installing removes the export button.
 5. **Two-Mac checks on a scratch file on the share.** These are steps 2 to 7 of Task 12 in `docs/superpowers/plans/2026-12-07-tauri-foundation-and-document-model.md`:
@@ -145,7 +145,7 @@ The author approved this order on 2026-12-19:
    - In v2, **File → Import Backup** creates the real `.astute` file on the share. If an earlier test `My Money.astute` is still there, rename it first, with no Mac having it open.
    - The backup file is real financial data. It never goes into the repository; the author keeps or deletes it privately.
 7. **Release v2.0.1** to test updates end to end.
-   - Bump the three version numbers, tag, try the draft, and publish.
+   - Bump the three version numbers and tag. The release publishes on its own.
    - On each Mac, the banner appears; **Update and restart**; the app reopens the file.
    - Note whether macOS asks for network-drive access again. If it does, the author decides then whether to sign the app (an Apple Developer account at $99/yr, secrets, and notarization in CI).
    - Record the result in the rewrite spec's Release section.
@@ -153,7 +153,7 @@ The author approved this order on 2026-12-19:
    - The site build is Claude's.
    - Deploying is the author's: it runs `site/deploy.sh` with their AWS settings.
 
-**Before publishing v2.0.0, verify:** what the old app does once a v2 release is the latest. Expected: its updater finds no `latest-mac.yml` and offers nothing. If it shows an error at every launch, that only lasts until the author installs v2 on that Mac, so it's acceptable. Note it in the release notes.
+**After v2.0.0 publishes, check:** what the old app does now that a v2 release is the latest. Expected: its updater finds no `latest-mac.yml` and offers nothing. If it shows an error at every launch, that only lasts until the author installs v2 on that Mac, so it's acceptable.
 
 ## Docs and site
 
@@ -165,7 +165,7 @@ The author approved this order on 2026-12-19:
   - development commands.
 - **`CLAUDE.md`.**
   - Read the legacy app with `git show v1.5.2:<path>`, not `main:`, which is the new app on GitHub and only works today because the local `main` is stale.
-  - Add a Releases section: tag → draft → try → publish, plus the secret names.
+  - Add a Releases section: bump the three version numbers, tag, and the run tests, builds and publishes; plus the secret names.
   - Add the updater module to the directory map.
 - **The in-app privacy page (`src/routes/settings/privacy`).**
   - Your data lives in the `.astute` file you choose, often on your own server, not "locally on your computer".
@@ -185,10 +185,10 @@ The author approved this order on 2026-12-19:
 
 ## Calls made by Claude
 
-The author chose the banner and menu item and approved the switchover order. Claude made these calls, and the author can overturn any of them:
+The author chose the banner and menu item, approved the switchover order, and decided that releases publish with no draft step. Claude made these calls, and the author can overturn any of them:
 
-- **Releases start as drafts.** The author publishes each one after trying it.
 - **The release run tests first**, and refuses a tag that doesn't match the version.
+- **A release becomes the latest only once all its files are uploaded.**
 - **Checks run at launch and every 6 hours.** An automatic check that fails says nothing.
 - **Later hides the banner** for the rest of the run, unless the author picks Check for Updates….
 - **Updates are off in dev builds.**
@@ -202,7 +202,8 @@ The author chose the banner and menu item and approved the switchover order. Cla
 ## Left to the builder
 
 - The `tauri-action` version and its exact inputs, and the release notes.
-- What to do if a release run fails after creating its draft. For example, delete that draft before re-running if the action wouldn't reuse it.
+- How the release is held back until its uploads finish.
+- What to do if a release run fails partway. For example, delete its leftover draft before re-running if the action wouldn't reuse it.
 - The banner's exact styling within the Vault theme, and whether downloading shows a percentage.
 - The check interval (about 6 hours), and where the update state lives.
 - How the version guard reads the three files.
