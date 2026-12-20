@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Privacy Policy — Astute Money</title>
-    <meta name="description" content="Astute Money privacy policy. Your data stays on your computer.">
+    <meta name="description" content="Astute Money privacy policy. Your data stays in the file you choose.">
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -45,21 +45,21 @@
         <div class="mb-10">
             <div class="eyebrow mb-3">Legal</div>
             <h1 class="font-display text-4xl tracking-tight sm:text-5xl">Privacy Policy</h1>
-            <p class="mt-3 text-sm text-vault-muted">Last updated: March 8, 2026</p>
+            <p class="mt-3 text-sm text-vault-muted">Last updated: December 20, 2026</p>
         </div>
 
         <div class="space-y-8 text-sm leading-relaxed text-vault-textsub">
             <section>
-                <h2 class="mb-2 font-display text-xl text-vault-text">Your Data Stays on Your Computer</h2>
+                <h2 class="mb-2 font-display text-xl text-vault-text">Your Data Stays in Your File</h2>
                 <p>
-                    Astute Money is a desktop application. All of your financial data &mdash; spending plans, account balances, expenses, and settings &mdash; is stored locally on your computer in a SQLite database. Nothing is sent to any server.
+                    Astute Money is a desktop application. All of your financial data &mdash; spending plans, account balances, expenses, and personal details &mdash; is stored in the <code>.astute</code> file you choose, often on your own server. While the file is open, the app also keeps a working copy on your Mac. None of it is sent to us or to any other external server.
                 </p>
             </section>
 
             <section>
                 <h2 class="mb-2 font-display text-xl text-vault-text">What We Collect</h2>
                 <p>
-                    <strong class="text-vault-text">Nothing.</strong> Astute Money does not collect, transmit, or store any personal data externally. There are no accounts, no analytics, no telemetry, and no tracking of any kind.
+                    <strong class="text-vault-text">Nothing.</strong> Astute Money does not collect or transmit your personal data. There are no accounts, no analytics, no telemetry, and no tracking of any kind.
                 </p>
             </section>
 
@@ -70,14 +70,21 @@
                     <li>We do not share your data with third parties.</li>
                     <li>We do not use your data for advertising or marketing purposes.</li>
                     <li>We do not use analytics or tracking tools.</li>
-                    <li>We do not transmit any data from your computer.</li>
+                    <li>We do not require an account or login.</li>
                 </ul>
             </section>
 
             <section>
-                <h2 class="mb-2 font-display text-xl text-vault-text">Data Storage</h2>
+                <h2 class="mb-2 font-display text-xl text-vault-text">Removing Your Data</h2>
                 <p>
-                    Your data is stored in a local SQLite database within the application&rsquo;s data directory on your machine. You have full control over this file &mdash; you can back it up, move it, or delete it at any time.
+                    Uninstalling the application does not delete your <code>.astute</code> file. To remove your data, delete that file, and delete the working copy on each Mac that opened it: <code>~/Library/Application Support/com.astutemoney.app/working</code>.
+                </p>
+            </section>
+
+            <section>
+                <h2 class="mb-2 font-display text-xl text-vault-text">Updates</h2>
+                <p>
+                    The application checks GitHub Releases for updates when it starts and every few hours. No personal data is sent during this process.
                 </p>
             </section>
 

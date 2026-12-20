@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Install &amp; Usage Guide — Astute Money</title>
-    <meta name="description" content="How to install and use Astute Money on macOS and Windows. Conscious spending plans, net worth tracking, expense management, debt payoff, and more.">
+    <meta name="description" content="How to install and use Astute Money on macOS. Conscious spending plans, net worth tracking, expense management, and more.">
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -58,9 +58,8 @@
                 <li><a href="#spending-plans" class="text-vault-accent hover:text-vault-accent-hov transition">Conscious Spending Plans</a></li>
                 <li><a href="#net-worth" class="text-vault-accent hover:text-vault-accent-hov transition">Net Worth Tracking</a></li>
                 <li><a href="#expenses" class="text-vault-accent hover:text-vault-accent-hov transition">Expense Tracking</a></li>
-                <li><a href="#debt-payoff" class="text-vault-accent hover:text-vault-accent-hov transition">Debt Payoff</a></li>
                 <li><a href="#rich-life" class="text-vault-accent hover:text-vault-accent-hov transition">Rich Life Vision</a></li>
-                <li><a href="#data" class="text-vault-accent hover:text-vault-accent-hov transition">Your Data</a></li>
+                <li><a href="#data" class="text-vault-accent hover:text-vault-accent-hov transition">Your File</a></li>
             </ul>
         </div>
 
@@ -69,6 +68,8 @@
             <!-- Installation -->
             <section id="installation">
                 <h2 class="mb-6 font-display text-3xl text-vault-text">Installation</h2>
+
+                <p class="mb-4">Astute Money runs on macOS only.</p>
 
                 <div class="mb-6">
                     <a href="https://github.com/wkubenka/money-manager/releases/latest"
@@ -91,18 +92,7 @@
                                 On first launch, macOS may show <em>&ldquo;Astute Money can&rsquo;t be opened because it is from an unidentified developer.&rdquo;</em>
                                 <br>To fix this: open <strong class="text-vault-text">System Settings &rarr; Privacy &amp; Security</strong>, scroll down, and click <strong class="text-vault-text">&ldquo;Open Anyway&rdquo;</strong>.
                             </li>
-                            <li>The app will launch and create a local database automatically.</li>
-                        </ol>
-                    </div>
-
-                    <!-- Windows -->
-                    <div class="rounded-2xl vault-card p-6">
-                        <h3 class="mb-3 font-display text-xl text-vault-text">Windows</h3>
-                        <ol class="list-decimal space-y-2 pl-5">
-                            <li>Download the <code class="rounded bg-vault-bg px-1.5 py-0.5 text-vault-warm">.exe</code> installer from the latest release.</li>
-                            <li>Run the installer. Windows SmartScreen may show a warning &mdash; click <strong class="text-vault-text">&ldquo;More info&rdquo;</strong> then <strong class="text-vault-text">&ldquo;Run anyway&rdquo;</strong>.</li>
-                            <li>Follow the installer prompts. Astute Money will be added to your Start menu.</li>
-                            <li>Launch the app &mdash; it will create a local database automatically.</li>
+                            <li>The app opens on a Welcome screen, where you create or open your file (see <a href="#data" class="text-vault-accent hover:text-vault-accent-hov transition">Your File</a>).</li>
                         </ol>
                     </div>
                 </div>
@@ -168,7 +158,7 @@
                     <li>Open <strong class="text-vault-text">Net Worth</strong> from the sidebar.</li>
                     <li>Click the <strong class="text-vault-text">+</strong> button next to the category you want.</li>
                     <li>Enter the account name and current balance.</li>
-                    <li>For debt accounts, you can also enter the interest rate and minimum payment &mdash; these are used by the Debt Payoff calculator.</li>
+                    <li>For debt accounts, you can also enter the interest rate and minimum payment.</li>
                 </ol>
 
                 <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Emergency fund</h3>
@@ -213,31 +203,6 @@
                 </p>
             </section>
 
-            <!-- Debt Payoff -->
-            <section id="debt-payoff">
-                <h2 class="mb-4 font-display text-3xl text-vault-text">Debt Payoff</h2>
-                <p class="mb-4">
-                    Model different strategies to pay off your debts faster. Requires debt accounts with interest rates and minimum payments set on the Net Worth page, and a &ldquo;Debt Payments&rdquo; line item in your spending plan&rsquo;s Fixed Costs.
-                </p>
-
-                <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Strategies</h3>
-                <div class="mb-4 space-y-3">
-                    <div class="rounded-xl vault-card p-4">
-                        <div class="font-display text-base text-vault-text">Avalanche</div>
-                        <p class="mt-1">Pay minimums on everything, then throw extra money at the highest interest rate debt first. Saves the most money overall.</p>
-                    </div>
-                    <div class="rounded-xl vault-card p-4">
-                        <div class="font-display text-base text-vault-text">Snowball</div>
-                        <p class="mt-1">Pay minimums on everything, then throw extra money at the smallest balance first. Gives faster psychological wins.</p>
-                    </div>
-                </div>
-
-                <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Scenarios</h3>
-                <p>
-                    Add scenarios to compare strategies side by side. Try adding extra monthly payments or a one-time lump sum to see how it changes your payoff date and total interest paid. Each scenario shows projected payoff date, total interest, and savings vs. your baseline plan.
-                </p>
-            </section>
-
             <!-- Rich Life Vision -->
             <section id="rich-life">
                 <h2 class="mb-4 font-display text-3xl text-vault-text">Rich Life Vision</h2>
@@ -253,19 +218,24 @@
 
             <!-- Data -->
             <section id="data">
-                <h2 class="mb-4 font-display text-3xl text-vault-text">Your Data</h2>
+                <h2 class="mb-4 font-display text-3xl text-vault-text">Your File</h2>
                 <p class="mb-4">
-                    All data is stored locally in a SQLite database on your computer. Nothing is sent to any server.
+                    Your data lives in one <code class="rounded bg-vault-bg px-1.5 py-0.5 text-vault-warm">.astute</code> file that you choose. There is no account and no cloud service.
                 </p>
 
-                <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Export &amp; import</h3>
+                <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Where it lives</h3>
                 <p class="mb-4">
-                    Go to <strong class="text-vault-text">Settings &rarr; Data</strong> to export your data as a JSON file or import a previously exported backup. This is useful for migrating to a new computer.
+                    Choose where the file lives with <strong class="text-vault-text">File &rarr; New</strong> or <strong class="text-vault-text">File &rarr; Open</strong>. A file on a server opens from either of your Macs. When another Mac has the file open, it opens read-only on this one.
+                </p>
+
+                <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Moving from the old app</h3>
+                <p class="mb-4">
+                    Export your data from the old app first, in the <strong class="text-vault-text">Data</strong> section of its <strong class="text-vault-text">Settings</strong> page. Installing this version replaces the old app, so do the export before you install. Then choose <strong class="text-vault-text">Import from backup&hellip;</strong> on the Welcome screen, or on <strong class="text-vault-text">Settings &rarr; File</strong> when a file is open, and pick where to save the new file.
                 </p>
 
                 <h3 class="mb-2 mt-6 font-display text-lg text-vault-text">Updating</h3>
                 <p>
-                    Download the latest release from GitHub and install it over your existing installation. Your data will be preserved.
+                    The app checks for updates when it starts and every few hours. When one is ready, a banner offers <strong class="text-vault-text">Later</strong> or <strong class="text-vault-text">Update and restart</strong>. You can also choose <strong class="text-vault-text">Astute Money &rarr; Check for Updates&hellip;</strong> at any time. Your file isn&rsquo;t touched by an update.
                 </p>
             </section>
 
