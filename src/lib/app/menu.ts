@@ -1,6 +1,10 @@
+import { getVersion } from '@tauri-apps/api/app';
 import { Menu, MenuItem, Submenu } from '@tauri-apps/api/menu';
+import { message } from '@tauri-apps/plugin-dialog';
 import type { DocumentSession } from '../document/session';
 import { PluginSettings } from '../settings/pluginSettings';
+import type { UpdateController } from '../updates/updateController';
+import { menuCheckMessage } from '../updates/updateText';
 import {
   attempt,
   closeFileAction,
@@ -13,7 +17,7 @@ import { quitApp } from './lifecycle';
 import { readRecentFiles, recentLabels } from './recentFiles';
 
 /** Builds the native menu, and keeps Open Recent and the file-specific items current as the view changes. */
-export async function installAppMenu(session: DocumentSession): Promise<void> {
+export async function installAppMenu(session: DocumentSession, updates: UpdateController): Promise<void> {
   const settings = new PluginSettings();
 
   // Every menu action counts as activity, and none of them may fail silently.
@@ -32,10 +36,16 @@ export async function installAppMenu(session: DocumentSession): Promise<void> {
       void quitApp(session);
     },
   });
+  const checkForUpdates = await item('Check for Updates…', async () => {
+    const result = await updates.checkFromMenu();
+    const text = menuCheckMessage(result, await getVersion());
+    if (text !== null) await message(text, { title: 'Astute Money', kind: result === 'failed' ? 'error' : 'info' });
+  });
   const appMenu = await Submenu.new({
     text: 'Astute Money',
     items: [
       { item: { About: null } },
+      checkForUpdates,
       { item: 'Separator' },
       { item: 'Hide' },
       { item: 'HideOthers' },

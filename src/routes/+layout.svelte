@@ -2,8 +2,10 @@
 	import '../app.css';
 	import { invalidateAll } from '$app/navigation';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
+	import { relaunch } from '@tauri-apps/plugin-process';
 	import { onMount } from 'svelte';
 	import { createAppSession } from '$lib/app/bootstrap';
+	import { closeFileAction } from '$lib/app/fileActions';
 	import { isFileDrag } from '$lib/expenses/csv/readCsvFile';
 	import { installLifecycle } from '$lib/app/lifecycle';
 	import { installAppMenu } from '$lib/app/menu';
@@ -18,10 +20,14 @@
 	import ReadOnlyBanner from '$lib/shell/ReadOnlyBanner.svelte';
 	import SessionScope from '$lib/shell/SessionScope.svelte';
 	import Sidebar from '$lib/shell/Sidebar.svelte';
+	import { TauriUpdateSource } from '$lib/updates/tauriUpdateSource';
+	import UpdateBanner from '$lib/updates/UpdateBanner.svelte';
+	import { UpdateController } from '$lib/updates/updateController';
 
 	let { children } = $props();
 
 	let session = $state<DocumentSession | null>(null);
+	let updates = $state<UpdateController | null>(null);
 	let view = $state<SessionView>({ kind: 'starting' });
 	let startError = $state<string | null>(null);
 	let lastVersion: number | null = null;
@@ -34,10 +40,18 @@
 		try {
 			const s = await createAppSession();
 			session = s;
+			const u = new UpdateController({
+				source: new TauriUpdateSource(),
+				enabled: !import.meta.env.DEV,
+				closeFile: () => closeFileAction(s),
+				relaunch,
+			});
+			updates = u;
 			// The menu and lifecycle are conveniences: if either fails to install, the app still works.
-			await installAppMenu(s).catch((e) => console.error('Astute Money: menu failed to install.', e));
+			await installAppMenu(s, u).catch((e) => console.error('Astute Money: menu failed to install.', e));
 			await installLifecycle(s).catch((e) => console.error('Astute Money: lifecycle failed to install.', e));
 			await s.start();
+			u.startAutomaticChecks();
 		} catch (e) {
 			startError = e instanceof Error && e.message ? e.message : String(e);
 		}
@@ -81,31 +95,43 @@
 	<p role="alert" class="p-10 text-[13px] text-vault-red">Astute Money couldn't start: {startError}</p>
 {:else if session}
 	<SessionScope {session}>
-		{#if view.kind === 'open'}
-			<div class="flex h-screen">
-				<Sidebar {view} />
-				<div class="flex min-w-0 flex-1 flex-col">
-					{#if view.mode === 'readOnly'}
-						<ReadOnlyBanner {view} {session} />
-					{/if}
-					<div role="main" class="flex-1 overflow-y-auto p-10">
-						<!-- Another document (another file, or a new one over this path) mounts pages fresh: nothing of the
-						     old one's state carries over. Save As keeps the document, so pages and their input stay. -->
-						{#key view.docId}
-							{@render children()}
-						{/key}
+		<div class="flex h-screen flex-col">
+			{#if view.kind === 'open'}
+				<div class="flex min-h-0 flex-1">
+					<Sidebar {view} />
+					<div class="flex min-w-0 flex-1 flex-col">
+						{#if view.mode === 'readOnly'}
+							<ReadOnlyBanner {view} {session} />
+						{/if}
+						{#if updates}
+							<UpdateBanner controller={updates} />
+						{/if}
+						<div role="main" class="flex-1 overflow-y-auto p-10">
+							<!-- Another document (another file, or a new one over this path) mounts pages fresh: nothing of the
+							     old one's state carries over. Save As keeps the document, so pages and their input stay. -->
+							{#key view.docId}
+								{@render children()}
+							{/key}
+						</div>
 					</div>
 				</div>
-			</div>
-			<Notice message={view.notice} ondismiss={() => session?.dismissNotice()} />
-		{:else if view.kind === 'none'}
-			<Welcome error={view.error} />
-		{:else if view.kind === 'unreachable'}
-			<Unreachable targetPath={view.targetPath} server={view.server} />
-		{:else if view.kind === 'lockWarning'}
-			<LockWarning targetPath={view.targetPath} lock={view.lock} />
-		{:else if view.kind === 'conflict'}
-			<Conflict targetPath={view.targetPath} otherComputer={view.otherComputer} />
-		{/if}
+				<Notice message={view.notice} ondismiss={() => session?.dismissNotice()} />
+			{:else}
+				{#if updates}
+					<UpdateBanner controller={updates} />
+				{/if}
+				<div class="min-h-0 flex-1">
+					{#if view.kind === 'none'}
+						<Welcome error={view.error} />
+					{:else if view.kind === 'unreachable'}
+						<Unreachable targetPath={view.targetPath} server={view.server} />
+					{:else if view.kind === 'lockWarning'}
+						<LockWarning targetPath={view.targetPath} lock={view.lock} />
+					{:else if view.kind === 'conflict'}
+						<Conflict targetPath={view.targetPath} otherComputer={view.otherComputer} />
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</SessionScope>
 {/if}

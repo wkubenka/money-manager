@@ -21,7 +21,7 @@
 		'flex flex-col items-start rounded-md border border-vault-card-bd bg-vault-card px-4 py-3 text-left transition-colors hover:bg-vault-card-hov disabled:cursor-not-allowed disabled:opacity-50';
 </script>
 
-<div role="main" class="flex h-screen flex-col items-center justify-center gap-6 p-10 text-center">
+<div role="main" class="flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
 	<p class="max-w-md text-[15px] text-vault-text">
 		{fileLabel(targetPath)} was changed on {otherComputer ?? 'another Mac'} while this Mac had unsaved changes.
 	</p>
