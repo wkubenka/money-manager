@@ -142,7 +142,7 @@ The author approved this order on 2026-12-19:
    A scratch file means a surprise costs nothing.
 6. **Final export and import.**
    - The author exports a fresh backup from the old app (Settings → Data). The backup taken on 2026-12-19 will be stale by then.
-   - In v2, **File → Import Backup** creates the real `.astute` file on the share. If an earlier test `My Money.astute` is still there, rename it first, with no Mac having it open.
+   - In v2, **Import from backup…** (on the Welcome screen, or Settings → File) creates the real `.astute` file on the share. If an earlier test `My Money.astute` is still there, rename it first, with no Mac having it open.
    - The backup file is real financial data. It never goes into the repository; the author keeps or deletes it privately.
 7. **Release v2.0.1** to test updates end to end.
    - Bump the three version numbers and tag. The release publishes on its own.

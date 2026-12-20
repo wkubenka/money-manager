@@ -328,7 +328,7 @@ Every fact below comes from the spec's [Docs and site](../specs/2026-12-19-relea
   - the features: Dashboard, Spending Plans, Net Worth, Expenses with CSV import, Rich Life Vision. No Debt Payoff;
   - installing from the latest release's `.dmg`, then System Settings → Privacy & Security → **Open Anyway** at first launch;
   - updating in the app, with the banner and **Check for Updates…**;
-  - importing a backup from the old app with **File → Import Backup**;
+  - importing a backup from the old app with **Import from backup…** (on the Welcome screen, and in Settings → File);
   - the development commands from CLAUDE.md, and how to release (Step 3).
 
 - [ ] **Step 3: `CLAUDE.md`.**
@@ -369,7 +369,7 @@ The facts are the spec's; the copy and layout are the builder's, in the pages' e
 - [ ] **Step 2: `guide.html`.**
   - Installing: macOS only. Download the `.dmg`, drag the app to Applications, and use **Open Anyway** at first launch. Drop the Windows section and the meta description's "and Windows".
   - Your file: choose where it lives with File → New or Open. A file on a server opens from either Mac. When another Mac has it open, it opens read-only.
-  - Moving from the old app: export from the old app's Settings → Data first, because installing v2 replaces the old app. Then use **File → Import Backup**.
+  - Moving from the old app: export from the old app's Settings → Data first, because installing v2 replaces the old app. Then use **Import from backup…** on the Welcome screen (also in Settings → File).
   - Updates: the banner, **Update and restart**, and **Check for Updates…**.
   - Remove:
     - the Debt Payoff section, its table-of-contents link, and the Net Worth line saying debt rates feed the Debt Payoff calculator;
@@ -435,6 +435,6 @@ These run in the order of the spec's [Switchover](../specs/2026-12-19-release-an
 3. **Check the old app.** On the data Mac, see how the old app reacts to a v2 release being the latest.
 4. **Export on the data Mac**, then install v2 there.
 5. **Two-Mac checks** on a scratch file on the share: Task 12, steps 2 to 7, of the foundation plan.
-6. **Import.** File → Import Backup creates the real file. The backup never enters the repo.
+6. **Import.** **Import from backup…** creates the real file. The backup never enters the repo.
 7. **Release v2.0.1** to test updates on both Macs, and whether macOS asks for network-drive access again. Record the result in the rewrite spec's Release section.
 8. **Deploy the site** (the author).
