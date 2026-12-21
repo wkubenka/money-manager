@@ -39,12 +39,16 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: --target universal-apple-darwin
+      # tauri-action leaves its own latest.json in the working directory, so
+      # download the uploaded one into an empty folder and check that.
       - name: Check latest.json before publishing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$GITHUB_REF_NAME" -p latest.json
-          jq -e '. as $d | $d.version and (["darwin-aarch64","darwin-x86_64"] | all(. as $p | $d.platforms[$p].url and $d.platforms[$p].signature))' latest.json
+          check="$RUNNER_TEMP/release-check"
+          mkdir -p "$check"
+          gh release download "$GITHUB_REF_NAME" -p latest.json -D "$check"
+          jq -e '. as $d | $d.version and (["darwin-aarch64","darwin-x86_64"] | all(. as $p | $d.platforms[$p].url and $d.platforms[$p].signature))' "$check/latest.json"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
