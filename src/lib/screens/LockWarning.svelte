@@ -25,7 +25,7 @@
 </script>
 
 <!-- A blank shell behind the dialog; Escape and outside clicks cancel, like the Cancel button. -->
-<div class="h-screen"></div>
+<div class="h-full"></div>
 
 <Dialog.Root open onOpenChange={(open) => !open && !busy && session.cancelLockWarning()}>
 	<Dialog.Portal>

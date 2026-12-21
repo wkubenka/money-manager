@@ -21,7 +21,16 @@ Bundle identifier `com.astutemoney.app`, product name `Astute Money`. macOS only
 
 ## Legacy Laravel app
 
-The old Laravel/Livewire/NativePHP app is reference-only on the `main` branch. Read it with `git show main:<path>`. It is not part of this branch.
+The old Laravel/Livewire/NativePHP app is reference-only at the `v1.5.2` tag. Read it with `git show v1.5.2:<path>`. `main` is the new app.
+
+## Releases
+
+- Bump the version with `npm version X.Y.Z --no-git-tag-version`, which updates `package.json` and `package-lock.json`. Then edit `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and let Cargo update `Cargo.lock`. The three versions must match.
+- Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
+- `.github/workflows/release.yml` checks the tag against the three versions, runs the tests, builds the universal app, checks `latest.json`, and publishes, with no step by hand.
+- The repository secrets are `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Local bundles: `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'` builds without the signing key.
+- A failed run may leave a draft release. Delete it, and the tag if needed, before re-running.
 
 ## Money
 
@@ -42,6 +51,7 @@ All monetary values are stored as **integer cents**. Convert dollars to cents on
 - `src/lib/files/` — FileStore, TauriFileStore
 - `src/lib/settings/` — SettingsStore, PluginSettings
 - `src/lib/document/` — schema/migrations, invariants, meta, lock file, working-copy record, naming, errors, and `session.ts` (DocumentSession: open, autosave write-back, locks, polling, read-only fallback, conflicts)
+- `src/lib/updates/` — in-app updates: the update controller and its text, the Tauri updater adapter, and the banner
 - `src/lib/backup/` — JSON backup import from the old app
 - `src/lib/testing/` — Node test doubles (better-sqlite3 driver, node:fs file store, in-memory settings) and the session test harness
 - `src/lib/app/` (bootstrap, menu, lifecycle, file actions), `src/lib/shell/`, `src/lib/screens/`, `src/lib/ui/`, `src/lib/format/` (`money.ts`: money formatting and parsing, cents ↔ dollars, matching the old app)

@@ -3,15 +3,16 @@
 </script>
 
 <div class="max-w-2xl">
-	<PageHeading title="Privacy Policy" subtitle="Last updated: March 8, 2026" />
+	<PageHeading title="Privacy Policy" subtitle="Last updated: December 20, 2026" />
 
 	<div class="space-y-6 text-sm text-vault-textsub">
 		<section>
-			<h2 class="mb-2 text-lg font-medium text-vault-text">Your Data Stays on Your Device</h2>
+			<h2 class="mb-2 text-lg font-medium text-vault-text">Your Data Stays in Your File</h2>
 			<p>
 				Astute Money is a desktop application. All of your financial data — spending plans, account
-				balances, expenses, and personal details — is stored locally on your computer in a SQLite database.
-				Nothing is sent to external servers.
+				balances, expenses, and personal details — is stored in the <code>.astute</code> file you choose,
+				often on your own server. The app also keeps a working copy on each Mac that opens it.
+				None of it is sent to us or to any other external server.
 			</p>
 		</section>
 
@@ -28,16 +29,17 @@
 		<section>
 			<h2 class="mb-2 text-lg font-medium text-vault-text">Removing Your Data</h2>
 			<p>
-				Since all data is stored locally, uninstalling the application removes everything. You can also
-				delete the application's data directory to remove all stored information.
+				Uninstalling the application does not delete your <code>.astute</code> file. To remove your data,
+				delete that file, and delete the working copy on each Mac that opened it:
+				<code>~/Library/Application Support/com.astutemoney.app/working</code>.
 			</p>
 		</section>
 
 		<section>
 			<h2 class="mb-2 text-lg font-medium text-vault-text">Updates</h2>
 			<p>
-				The application checks for updates via GitHub Releases. No personal data is sent during this
-				process.
+				The application checks GitHub Releases for updates when it starts and every few hours. No
+				personal data is sent during this process.
 			</p>
 		</section>
 	</div>

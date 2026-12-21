@@ -19,7 +19,7 @@
 	}
 </script>
 
-<div role="main" class="flex h-screen flex-col items-center justify-center gap-6 p-10 text-center">
+<div role="main" class="flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
 	<p class="max-w-md text-[15px] text-vault-text">
 		Can't reach {fileLabel(targetPath)} on {server ?? 'the server'}.
 	</p>
