@@ -68,7 +68,8 @@ export class UpdateController {
     try {
       update = await this.deps.source.check();
     } catch {
-      return 'failed';
+      // An update started while the check ran: the banner already says Downloading.
+      return this.busy ? 'found' : 'failed';
     }
     // An update started while the check ran: the banner is already up.
     if (this.busy) return 'found';

@@ -193,6 +193,74 @@ describe('UpdateController', () => {
     await run;
   });
 
+  // Start a check that stays pending, then start the update while it waits.
+  async function checkPendingDuringDownload() {
+    const s = setup();
+    const gate = deferred();
+    s.update.download.mockImplementation(async () => {
+      await gate.promise;
+    });
+    await s.controller.checkAutomatically();
+    let resolveCheck!: (u: FoundUpdate | null) => void;
+    let rejectCheck!: (e: unknown) => void;
+    s.check.mockImplementationOnce(
+      () =>
+        new Promise<FoundUpdate | null>((res, rej) => {
+          resolveCheck = res;
+          rejectCheck = rej;
+        }),
+    );
+    return {
+      ...s,
+      gate,
+      resolveCheck: (u: FoundUpdate | null) => resolveCheck(u),
+      rejectCheck: (e: unknown) => rejectCheck(e),
+    };
+  }
+  const DOWNLOADING: UpdateState = { kind: 'downloading', version: '2.0.1' };
+
+  it.each([
+    ['a found update', true],
+    ['nothing', false],
+  ])('an automatic check that resolves with %s mid-download leaves the banner alone', async (_n, found) => {
+    const s = await checkPendingDuringDownload();
+    const checking = s.controller.checkAutomatically();
+    const run = s.controller.updateAndRestart();
+    expect(get(s.controller.state)).toEqual(DOWNLOADING);
+    s.resolveCheck(found ? s.update : null);
+    await checking;
+    expect(get(s.controller.state)).toEqual(DOWNLOADING);
+    expect(s.update.download).toHaveBeenCalledTimes(1);
+    s.gate.resolve();
+    await run;
+  });
+
+  it.each([
+    ['a found update', true],
+    ['nothing', false],
+  ])('a menu check that resolves with %s mid-download returns found', async (_n, found) => {
+    const s = await checkPendingDuringDownload();
+    const checking = s.controller.checkFromMenu();
+    const run = s.controller.updateAndRestart();
+    s.resolveCheck(found ? s.update : null);
+    expect(await checking).toBe('found');
+    expect(get(s.controller.state)).toEqual(DOWNLOADING);
+    expect(s.update.download).toHaveBeenCalledTimes(1);
+    s.gate.resolve();
+    await run;
+  });
+
+  it('a menu check that fails mid-download returns found', async () => {
+    const s = await checkPendingDuringDownload();
+    const checking = s.controller.checkFromMenu();
+    const run = s.controller.updateAndRestart();
+    s.rejectCheck(new Error('offline'));
+    expect(await checking).toBe('found');
+    expect(get(s.controller.state)).toEqual(DOWNLOADING);
+    s.gate.resolve();
+    await run;
+  });
+
   it('automatic checks leave a failed download alone', async () => {
     const { controller, update } = setup();
     vi.spyOn(console, 'error').mockImplementation(() => {});
