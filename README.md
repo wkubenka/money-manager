@@ -25,7 +25,7 @@ The app checks for updates when it starts and every few hours. When one is ready
 
 ## Moving from the old app
 
-The old Astute Money exported a JSON backup. To bring it in, choose **Import from backup…** on the Welcome screen, or on Settings → File when a file is open. You pick where to save the new `.astute` file.
+The old Astute Money exported a JSON backup. To bring it in, choose **Import from an Astute Money backup (.json)…** on the Welcome screen, or **Import from backup…** on Settings → File when a file is open. You pick where to save the new `.astute` file.
 
 ## Development
 

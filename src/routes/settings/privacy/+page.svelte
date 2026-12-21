@@ -11,7 +11,7 @@
 			<p>
 				Astute Money is a desktop application. All of your financial data — spending plans, account
 				balances, expenses, and personal details — is stored in the <code>.astute</code> file you choose,
-				often on your own server. While the file is open, the app also keeps a working copy on your Mac.
+				often on your own server. The app also keeps a working copy on each Mac that opens it.
 				None of it is sent to us or to any other external server.
 			</p>
 		</section>
