@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	daysBetween,
 	ageOn,
 	expenseDateLabel,
 	isYmd,
@@ -51,5 +52,22 @@ describe('dates', () => {
 		expect(monthYearLabel('2026-11')).toBe('November 2026');
 		expect(expenseDateLabel('2026-02-10')).toBe('Feb 10, 2026');
 		expect(expenseDateLabel('2026-02-30')).toBe('2026-02-30');
+	});
+});
+
+describe('daysBetween', () => {
+	it.each([
+		['2026-01-29', '2026-02-01', 3],
+		['2026-02-01', '2026-01-29', 3],
+		['2025-12-31', '2026-01-01', 1],
+		['2026-03-07', '2026-03-09', 2],
+		['2026-05-05', '2026-05-05', 0],
+	])('%s to %s is %i days', (a, b, days) => {
+		expect(daysBetween(a, b)).toBe(days);
+	});
+
+	it('gives NaN when either date is not a real one', () => {
+		expect(daysBetween('2026-02-31', '2026-03-01')).toBeNaN();
+		expect(daysBetween('2026-03-01', '')).toBeNaN();
 	});
 });

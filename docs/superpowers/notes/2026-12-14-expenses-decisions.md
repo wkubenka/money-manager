@@ -54,7 +54,7 @@ Minor findings from the task reviews that were not fixed on this branch.
 - [Task 9] no test that skipped credit and zero rows don't advance the occurrence counter (arguably unreachable, since the same key can't be both).
 - [Task 10] the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
 - [Task 11] `+layout.svelte` imports `isFileDrag` from a feature folder; `dragleave` over child spans flickers the highlight.
-- [PR review] an unticked match leaves its row unimportable while the hand entry exists, and matching ignores dates (kept quirk 16). Tracked as a GitHub issue.
+- [PR review] an unticked match leaves its row unimportable while the hand entry exists, and matching ignores dates (kept quirk 16). Tracked as a GitHub issue. Fixed 2026-12-23: `docs/superpowers/specs/2026-12-23-csv-unticked-matches-design.md`.
 
 ## Hand test
 
@@ -88,7 +88,7 @@ Run on 2026-12-14 and 2026-12-16 in the Tauri dev app (WKWebView) with the isola
    - A drop on the zone reviews the same as Browse.
    - A file dropped elsewhere does nothing.
 9. **Match.**
-   - Unticked, the hand entry stays hand-entered and the match is offered again next time, as in the old app (reference §6 quirk 16).
+   - Unticked, the hand entry stays hand-entered and the match is offered again next time, as in the old app (reference §6 quirk 16). *(Changed 2026-12-23: its row is now listed as new.)*
    - Ticked, the entry is flagged imported with the reference, and no duplicate is created.
 10. **Read-only.**
     - A planted lock from another Mac opens the file read-only. Every write and import control is disabled.

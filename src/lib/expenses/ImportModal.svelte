@@ -10,6 +10,14 @@
 	import Modal from '../ui/Modal.svelte';
 	import { csvSizeError, decodeCsvBytes } from './csv/readCsvFile';
 	import { buildReview, importReviewed, type ImportReview } from './csv/importReview';
+	import {
+		chosen,
+		listedRows,
+		selectEverything,
+		setListed,
+		setMatch,
+		type ImportSelection
+	} from './csv/importSelection';
 	import { CSV_UNREADABLE, parseBankCsv } from './csv/parseBankCsv';
 	import { importButtonText, importCountsText } from './expensesView';
 
@@ -38,14 +46,16 @@
 	let dragging = $state(false);
 	let feedback = $state<string | null>(null);
 	let review = $state<ImportReview | null>(null);
-	let rowOn = $state<boolean[]>([]);
-	let matchOn = $state<boolean[]>([]);
+	let selection = $state<ImportSelection>({ rowOn: [], matchOn: [], unmatchedOn: [] });
 	/** Bumped by every reset so a file still being read when the modal closes never fills it in again. */
 	let generation = 0;
 
 	const hasReview = $derived(review !== null && (review.newRows.length > 0 || review.matches.length > 0));
-	const selectedCount = $derived(rowOn.filter(Boolean).length + matchOn.filter(Boolean).length);
-	const allRowsOn = $derived(rowOn.length > 0 && rowOn.every(Boolean));
+	/** The New transactions table: the new rows, plus the bank rows of unticked matches. */
+	const listed = $derived(review ? listedRows(review, selection) : []);
+	const matchedCount = $derived(selection.matchOn.filter(Boolean).length);
+	const selectedCount = $derived(listed.filter((row) => row.on).length + matchedCount);
+	const allRowsOn = $derived(listed.length > 0 && listed.every((row) => row.on));
 
 	/** Cancel, Escape, the X, the backdrop and a finished import all end here: nothing of the file is kept. */
 	function reset() {
@@ -55,8 +65,6 @@
 		dragging = false;
 		feedback = null;
 		review = null;
-		rowOn = [];
-		matchOn = [];
 	}
 
 	function cancel() {
@@ -100,8 +108,7 @@
 			feedback = done.feedback;
 			if (done.newRows.length > 0 || done.matches.length > 0) {
 				review = done;
-				rowOn = done.newRows.map(() => true);
-				matchOn = done.matches.map(() => true);
+				selection = selectEverything(done);
 			}
 		} finally {
 			if (mine === generation) parsing = false;
@@ -159,12 +166,8 @@
 		let skipped: number | null = null;
 		try {
 			await attempt(async () => {
-				const result = await importReviewed(
-					db,
-					accountId,
-					current.newRows.filter((_, i) => rowOn[i]),
-					current.matches.filter((_, i) => matchOn[i])
-				);
+				const { rows, matches } = chosen(current, selection);
+				const result = await importReviewed(db, accountId, rows, matches);
 				skipped = result.skipped;
 			});
 		} finally {
@@ -174,10 +177,6 @@
 		reset();
 		open = false;
 		await onimported(skipped);
-	}
-
-	function setAllRows(on: boolean) {
-		rowOn = rowOn.map(() => on);
 	}
 
 	const boxClass = 'size-4 rounded border-vault-input-bd bg-vault-input accent-vault-accent';
@@ -234,8 +233,8 @@
 			</div>
 
 			{#if review && hasReview}
-				<div class="text-[12px] text-vault-textsub">
-					{importCountsText(review.matches.length, review.newRows.length)}
+				<div aria-live="polite" class="text-[12px] text-vault-textsub">
+					{importCountsText(matchedCount, listed.length)}
 				</div>
 
 				{#if review.matches.length > 0}
@@ -254,28 +253,36 @@
 								</thead>
 								<tbody>
 									{#each review.matches as match, i (match.expenseId)}
-										<tr class="border-t border-vault-card-bd {matchOn[i] ? '' : 'opacity-50'}">
+										{@const on = selection.matchOn[i]}
+										<tr class="border-t border-vault-card-bd">
 											<td class="p-2">
 												<input
 													type="checkbox"
-													bind:checked={matchOn[i]}
-													aria-label="Match {match.expenseMerchant} {match.expenseDate} to {match.csvMerchant}"
+													checked={on}
+													onchange={(e) => (selection = setMatch(selection, i, e.currentTarget.checked))}
+													aria-label="Match {match.expenseMerchant} {match.expenseDate} to {match.row.merchant} {match.row.date}"
 													class={boxClass}
 												/>
 											</td>
-											<td class="max-w-32 truncate p-2">
+											<td class="max-w-32 truncate p-2 {on ? '' : 'opacity-50'}">
 												<span class="text-[12px] text-vault-text">{match.expenseMerchant}</span>
 												<span class="ml-1 text-[10px] text-vault-muted">{match.expenseDate}</span>
 											</td>
-											<td class="p-2 text-center">
-												<Icon name="arrow-right" class="inline size-3 text-vault-muted" />
-											</td>
-											<td class="max-w-32 truncate p-2">
-												<span class="text-[12px] text-vault-text">{match.csvMerchant}</span>
-												<span class="ml-1 text-[10px] text-vault-muted">{match.csvDate}</span>
-											</td>
-											<td class="p-2 text-right text-[12px] font-medium text-vault-text">
-												{rawDollars(match.amount, 2)}
+											{#if on}
+												<td class="p-2 text-center">
+													<Icon name="arrow-right" class="inline size-3 text-vault-muted" />
+												</td>
+												<td class="max-w-32 truncate p-2">
+													<span class="text-[12px] text-vault-text">{match.row.merchant}</span>
+													<span class="ml-1 text-[10px] text-vault-muted">{match.row.date}</span>
+												</td>
+											{:else}
+												<td colspan="2" class="p-2 text-[11px] text-vault-textsub">
+													Not a match: listed under New transactions
+												</td>
+											{/if}
+											<td class="p-2 text-right text-[12px] font-medium text-vault-text {on ? '' : 'opacity-50'}">
+												{rawDollars(match.row.cents, 2)}
 											</td>
 										</tr>
 									{/each}
@@ -285,7 +292,7 @@
 					</div>
 				{/if}
 
-				{#if review.newRows.length > 0}
+				{#if listed.length > 0}
 					<div class="flex flex-col gap-2">
 						{#if review.matches.length > 0}
 							<div class="eyebrow text-vault-muted">New transactions</div>
@@ -298,7 +305,7 @@
 											<input
 												type="checkbox"
 												checked={allRowsOn}
-												onchange={(e) => setAllRows(e.currentTarget.checked)}
+												onchange={(e) => (selection = setListed(selection, listed, e.currentTarget.checked))}
 												aria-label="Select all new transactions"
 												class={boxClass}
 											/>
@@ -310,12 +317,14 @@
 									</tr>
 								</thead>
 								<tbody>
-									{#each review.newRows as row, i}
-										<tr class="border-t border-vault-card-bd {rowOn[i] ? '' : 'opacity-50'}">
+									{#each listed as item (item.key)}
+										{@const row = item.row}
+										<tr class="border-t border-vault-card-bd {item.on ? '' : 'opacity-50'}">
 											<td class="p-2">
 												<input
 													type="checkbox"
-													bind:checked={rowOn[i]}
+													checked={item.on}
+													onchange={(e) => (selection = setListed(selection, [item], e.currentTarget.checked))}
 													aria-label="Import {row.merchant} {row.date}"
 													class={boxClass}
 												/>

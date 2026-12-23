@@ -41,6 +41,13 @@ export function isYmd(text: string): boolean {
 	return m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
 }
 
+/** Whole days apart, never negative; `NaN` if either isn't a real date. */
+export function daysBetween(a: Ymd, b: Ymd): number {
+	if (!isYmd(a) || !isYmd(b)) return NaN;
+	// Both are midnight UTC, so every day is 24 hours.
+	return Math.abs(Date.parse(b) - Date.parse(a)) / 86_400_000;
+}
+
 /**
  * Whole years, like Carbon's `age`; a birthday today counts as had. For a birthday after `today` it is the negated
  * whole years until then (truncating toward zero), so a birthday within a year gives 0.

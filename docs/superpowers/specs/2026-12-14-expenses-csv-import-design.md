@@ -13,7 +13,7 @@ The author imports from three banks: **Desert Financial, Citi and Capital One**.
 ## Goals
 
 - The Expenses page as in the old app: account tabs, Uncategorized and category tabs, this month's totals and earlier months, add, edit, delete, categorize, bulk-categorize, and account create, rename and delete.
-- CSV import as in the old app: column detection, re-import detection by reference number, matching hand-entered expenses by amount, a review step with selectable rows, and categories guessed from earlier expenses with the same merchant.
+- CSV import as in the old app: column detection, re-import detection by reference number, matching hand-entered expenses by amount *(and since 2026-12-23 by date, see step 11)*, a review step with selectable rows, and categories guessed from earlier expenses with the same merchant.
 - Reference numbers identical to the old app's for every row of the author's three banks' exports.
 
 ## Non-goals
@@ -94,7 +94,7 @@ The order matters: the occurrence counter only counts rows that reach step 9.
 8. Merchant = trimmed merchant field. Bank reference = trimmed reference field, when the column exists.
 9. Reference number: the bank reference if it is truthy *in PHP's sense*: not `""` and not `"0"`. Otherwise `xxh128(key + '|' + n)`, where `key` is the row's fields as split, untrimmed, joined with `|`, and `n` counts rows with that same key so far in this file, starting at 1. Hash with `hash-wasm`'s `xxhash128` (UTF-8 in, lowercase hex out; checked equal to PHP's `hash('xxh128')` on 7 test keys including UTF-8, and on every row of the author's three exports, 142 in all, split by Papa with the options above).
 10. Skip the row if that reference number is already stored on an expense in **this account**. Exact string comparison. *(PHP's `in_array` was loose, so `"0123"` equalled `"123"`; no difference for the author's banks.)*
-11. Otherwise, match it against this account's hand-entered expenses (`is_imported = 0`), taken in id order, by amount only. The first unused one with the same cents becomes a match, and is used up.
+11. Otherwise, match it against this account's hand-entered expenses (`is_imported = 0`), taken in id order, by amount only. The first unused one with the same cents becomes a match, and is used up. *(Changed 2026-12-23: only within 7 days, and an unticked match lists its row as new. See `2026-12-23-csv-unticked-matches-design.md`.)*
 12. Otherwise it's a new row, with a guessed category: the category of the latest expense in **any account** with exactly the same merchant and a non-null category, by date descending, then id descending. *(The id tie-break is my call; the old query left ties unspecified.)*
 
 ### Dates
@@ -133,7 +133,7 @@ The exact rules, copy and empty states get written into a parity reference (`doc
 ### Parity quirks kept
 
 - This month's total excludes Ignored with `category != 'ignored'`, which in SQL also drops uncategorized expenses.
-- Matching is by amount only, against any of the account's hand-entered expenses, whatever their date.
+- Matching is by amount only, against any of the account's hand-entered expenses, whatever their date. *(Changed 2026-12-23, see step 11.)*
 - "All transactions in this file have already been imported." also shows when every row was a credit.
 - Desert rows aren't filtered by Posting Status (above).
 - Citi's pending rows are skipped; when they clear, their text may change and they import then.
