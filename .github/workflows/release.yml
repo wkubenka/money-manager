@@ -10,11 +10,20 @@ on:
 permissions:
   contents: write
 
+# One release at a time, so two runs can't both decide they're the newest.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: macos-latest
     steps:
+      # The token stays out of .git/config, where npm ci's install scripts
+      # could read it. The steps that need it get it as an environment variable.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,8 +57,14 @@ jobs:
           check="$RUNNER_TEMP/release-check"
           mkdir -p "$check"
           gh release download "$GITHUB_REF_NAME" -p latest.json -D "$check"
-          jq -e '. as $d | $d.version and (["darwin-aarch64","darwin-x86_64"] | all(. as $p | $d.platforms[$p].url and $d.platforms[$p].signature))' "$check/latest.json"
+          jq -e --arg version "${GITHUB_REF_NAME#v}" '. as $d | $d.version == $version and (["darwin-aarch64","darwin-x86_64"] | all(. as $p | $d.platforms[$p].url and $d.platforms[$p].signature))' "$check/latest.json"
+      # The app updates from the "latest" release, so re-running an old tag
+      # must not take that away from a newer version.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        run: |
+          current="$(gh release view --json tagName --jq .tagName)"
+          newest="$(printf '%s\n' "$current" "$GITHUB_REF_NAME" | sort -V | tail -n 1)"
+          if [ "$newest" = "$GITHUB_REF_NAME" ]; then latest=true; else latest=false; fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$latest"
