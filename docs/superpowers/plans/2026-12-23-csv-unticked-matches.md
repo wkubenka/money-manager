@@ -4,7 +4,7 @@
 
 **Goal:** Unticking a CSV match lists its bank row as a new transaction, and matches need dates within 7 days.
 
-**Architecture:** `buildReview` pairs rows and hand entries by closest date and gives each match its bank row, category guess included. A new pure module, `importSelection.ts`, owns what's ticked and what the New transactions table lists, so the rules are tested outside the component. `ImportModal.svelte` only renders it.
+**Architecture:** `buildReview` pairs rows and hand entries by date and gives each match its bank row, category guess included. A new pure module, `importSelection.ts`, owns what's ticked and what the New transactions table lists, so the rules are tested outside the component. `ImportModal.svelte` only renders it.
 
 **Tech Stack:** TypeScript, Svelte 5, Vitest with better-sqlite3.
 
@@ -28,6 +28,8 @@
 ---
 
 ### Task 1: Match by amount and closest date
+
+*The pairing rule in this task was replaced after review: see "Dates" in the spec.*
 
 **Files:**
 - Modify: `src/lib/format/dates.ts`, `src/lib/expenses/csv/importReview.ts`

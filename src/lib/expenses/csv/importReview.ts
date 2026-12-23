@@ -53,27 +53,53 @@ async function storedReferences(db: Db, accountId: number): Promise<Set<string>>
 	return new Set(rows.map((r) => r.reference_number));
 }
 
+const byDate = (a: { date: Ymd }, b: { date: Ymd }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
 /**
- * Pairs each row with at most one hand entry of the same amount, dated within the window. The closest dates pair
- * first; ties go to the earlier row, then to the entry added first (`pool` is in id order).
+ * Pairs rows and entries of one amount, dated within the window: as many pairs as possible, then the fewest days
+ * apart in total. Taking the closest dates first isn't enough: in a run of same-amount purchases that posted late,
+ * each row would take the next purchase's entry, and the last row would be left over and imported a second time.
+ * In date order the best pairs never cross, so each step pairs the next two or skips one. Ties go to the earlier
+ * date; equal dates keep the order they came in.
  */
-function matchEntries(rows: CsvRow[], pool: HandEntry[]): Map<CsvRow, HandEntry> {
-	const pairs = rows.flatMap((row) =>
-		pool
-			.filter((entry) => entry.amount === row.cents)
-			.map((entry) => ({ row, entry, days: daysBetween(entry.date, row.date) }))
-			.filter(({ days }) => days <= MATCH_WINDOW_DAYS)
-	);
-	// The sort is stable, so ties keep the order above.
-	pairs.sort((a, b) => a.days - b.days);
-	const matched = new Map<CsvRow, HandEntry>();
-	const used = new Set<HandEntry>();
-	for (const { row, entry } of pairs) {
-		if (matched.has(row) || used.has(entry)) continue;
-		matched.set(row, entry);
-		used.add(entry);
+function pairByDate(rows: CsvRow[], entries: HandEntry[]): [CsvRow, HandEntry][] {
+	const r = [...rows].sort(byDate);
+	const e = [...entries].sort(byDate);
+	// Worth more than all the days any set of pairs could add up to, so one more pair always wins.
+	const perPair = MATCH_WINDOW_DAYS * Math.min(r.length, e.length) + 1;
+	const worth = (i: number, j: number) => {
+		const days = daysBetween(r[i].date, e[j].date);
+		return days <= MATCH_WINDOW_DAYS ? perPair - days : -Infinity;
+	};
+	// best[i][j]: the most that rows from i on and entries from j on can be worth.
+	const best = Array.from({ length: r.length + 1 }, () => new Array<number>(e.length + 1).fill(0));
+	for (let i = r.length - 1; i >= 0; i--) {
+		for (let j = e.length - 1; j >= 0; j--) {
+			best[i][j] = Math.max(worth(i, j) + best[i + 1][j + 1], best[i + 1][j], best[i][j + 1]);
+		}
 	}
-	return matched;
+	const pairs: [CsvRow, HandEntry][] = [];
+	let i = 0;
+	let j = 0;
+	while (i < r.length && j < e.length) {
+		if (best[i][j] === worth(i, j) + best[i + 1][j + 1]) pairs.push([r[i++], e[j++]]);
+		else if (best[i][j] === best[i + 1][j]) i++;
+		else j++;
+	}
+	return pairs;
+}
+
+/** The hand entry each row matches, if any. `pool` is in id order. */
+function matchEntries(rows: CsvRow[], pool: HandEntry[]): Map<CsvRow, HandEntry> {
+	const amounts = new Set(pool.map((entry) => entry.amount));
+	return new Map(
+		[...amounts].flatMap((amount) =>
+			pairByDate(
+				rows.filter((row) => row.cents === amount),
+				pool.filter((entry) => entry.amount === amount)
+			)
+		)
+	);
 }
 
 /** Drops rows already imported, matches the rest to hand entries, and guesses categories. Reads only. */

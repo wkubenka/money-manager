@@ -23,7 +23,9 @@ A hand entry claims the first bank row with the same amount, however old the ent
 
 The unticked match stays in its table, dimmed. In place of the bank's merchant and date it says "Not a match: listed under New transactions".
 
-**Dates.** A hand entry matches a bank row only when the amounts are equal and the dates are at most 7 days apart, before or after. When several pairs are possible, the closest dates pair first. Ties go to the earlier row in the file, then to the entry added first. Each entry and each row is in at most one match.
+**Dates.** A hand entry matches a bank row only when the amounts are equal and the dates are at most 7 days apart, before or after. Each entry and each row is in at most one match. When several pairings are possible, it makes as many matches as it can, then picks the one with the fewest days apart in total. Ties go to the earlier date, then to the file's order and the entry added first.
+
+*Changed after review, 2026-12-23.* The approved rule was "the closest dates pair first". With the same amount spent every week and posted 4 days late, that gave each bank row the next week's entry. The last row was left over, listed as new and ticked, so a plain import stored that purchase twice, and unticking couldn't put it right. The new rule can still make a wrong match when a purchase was never entered by hand, but unticking that match fixes it.
 
 **The counts** in the summary line follow what the two tables show: an unticked match counts as new, not matched.
 

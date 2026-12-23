@@ -132,21 +132,49 @@ describe('buildReview', () => {
 		expect(review.newRows.map((r) => r.merchant)).toEqual(['Early']);
 	});
 
-	it('ties go to the earlier row, then the entry added first', async () => {
-		const first = await hand(acct, 'First', 550, '2026-02-03');
-		const second = await hand(acct, 'Second', 550, '2026-01-30');
-		const one = await buildReview(db, acct, parsed([csvRow('A', 550, 'a', '2026-02-01')]));
-		expect(one.matches.map((m) => m.expenseId)).toEqual([first]);
+	it.each([
+		['weekly, posted 4 days later', ['02-02', '02-09'], ['02-06', '02-13']],
+		[
+			'every weekday, posted 2 business days later',
+			['02-02', '02-03', '02-04', '02-05', '02-06'],
+			['02-04', '02-05', '02-06', '02-09', '02-10']
+		],
+		[
+			'every day, posted a day later',
+			['02-01', '02-02', '02-03', '02-04', '02-05', '02-06'],
+			['02-02', '02-03', '02-04', '02-05', '02-06', '02-07']
+		]
+	])('pairs a run of same-amount purchases in order, leaving none over: %s', async (_name, entered, posted) => {
+		const ids: number[] = [];
+		for (const date of entered) ids.push(await hand(acct, 'Coffee', 550, `2026-${date}`));
+		const rows = posted.map((date) => csvRow(date, 550, date, `2026-${date}`));
 
+		const oldestFirst = await buildReview(db, acct, parsed(rows));
+		expect(oldestFirst.matches.map((m) => [m.row.merchant, m.expenseId])).toEqual(posted.map((d, i) => [d, ids[i]]));
+		expect(oldestFirst.newRows).toEqual([]);
+
+		const newestFirst = await buildReview(db, acct, parsed(rows.toReversed()));
+		expect(newestFirst.matches).toHaveLength(posted.length);
+		expect(newestFirst.newRows).toEqual([]);
+	});
+
+	it('ties go to the earlier date, then the file order and the entry added first', async () => {
+		const later = await hand(acct, 'Later', 550, '2026-02-03');
+		const earlier = await hand(acct, 'Earlier', 550, '2026-01-30');
+		const one = await buildReview(db, acct, parsed([csvRow('A', 550, 'a', '2026-02-01')]));
+		expect(one.matches.map((m) => m.expenseId)).toEqual([earlier]);
+
+		const sameDay = await hand(acct, 'Same day', 550, '2026-01-30');
 		const two = await buildReview(
 			db,
 			acct,
-			parsed([csvRow('A', 550, 'a', '2026-02-01'), csvRow('B', 550, 'b', '2026-02-01')])
+			parsed([csvRow('A', 550, 'a', '2026-01-30'), csvRow('B', 550, 'b', '2026-01-30')])
 		);
 		expect(two.matches.map((m) => [m.row.merchant, m.expenseId])).toEqual([
-			['A', first],
-			['B', second]
+			['A', earlier],
+			['B', sameDay]
 		]);
+		expect(later).toBeLessThan(earlier);
 	});
 
 	it("an entry whose stored date isn't a real date never matches", async () => {

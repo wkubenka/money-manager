@@ -88,7 +88,7 @@ Run on 2026-12-14 and 2026-12-16 in the Tauri dev app (WKWebView) with the isola
    - A drop on the zone reviews the same as Browse.
    - A file dropped elsewhere does nothing.
 9. **Match.**
-   - Unticked, the hand entry stays hand-entered and the match is offered again next time, as in the old app (reference §6 quirk 16).
+   - Unticked, the hand entry stays hand-entered and the match is offered again next time, as in the old app (reference §6 quirk 16). *(Changed 2026-12-23: its row is now listed as new.)*
    - Ticked, the entry is flagged imported with the reference, and no duplicate is created.
 10. **Read-only.**
     - A planted lock from another Mac opens the file read-only. Every write and import control is disabled.
