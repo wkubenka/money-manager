@@ -54,7 +54,7 @@ Minor findings from the task reviews that were not fixed on this branch.
 - [Task 9] no test that skipped credit and zero rows don't advance the occurrence counter (arguably unreachable, since the same key can't be both).
 - [Task 10] the matched count in `importReview.ts` derives from `results.slice(fresh.length)` and needs a comment on its dependence on statement order; no `importReviewed` test with the same `referenceNumber` in both a match and a row.
 - [Task 11] `+layout.svelte` imports `isFileDrag` from a feature folder; `dragleave` over child spans flickers the highlight.
-- [PR review] an unticked match leaves its row unimportable while the hand entry exists, and matching ignores dates (kept quirk 16). Tracked as a GitHub issue.
+- [PR review] an unticked match leaves its row unimportable while the hand entry exists, and matching ignores dates (kept quirk 16). Tracked as a GitHub issue. Fixed 2026-12-23: `docs/superpowers/specs/2026-12-23-csv-unticked-matches-design.md`.
 
 ## Hand test
 

@@ -166,7 +166,7 @@ Individual expenses, entered by hand or imported from a bank's CSV file. A progr
 | `amount` | INTEGER | no | — | Cents, 0 or more. |
 | `category` | TEXT | yes | — | See [Allowed values](#allowed-values). NULL means not categorized yet. |
 | `date` | TEXT | no | — | `YYYY-MM-DD`. |
-| `is_imported` | INTEGER | no | `0` | 1 if the expense came from a CSV import, or was entered by hand and later matched to a CSV line. Astute's CSV import may match expenses with 0 to CSV lines with the same amount. |
+| `is_imported` | INTEGER | no | `0` | 1 if the expense came from a CSV import, or was entered by hand and later matched to a CSV line. Astute's CSV import may match expenses with 0 to CSV lines with the same amount, dated at most 7 days apart. |
 | `reference_number` | TEXT | yes | — | Lets CSV import skip lines already imported into this account: the bank's own reference or transaction id when the CSV has one, otherwise a hash of the CSV line. A hand-entered expense matched to a CSV line gets that line's value. NULL for other hand-entered expenses. Don't change it. |
 | `created_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
 | `updated_at` | TEXT | no | `CURRENT_TIMESTAMP` | |

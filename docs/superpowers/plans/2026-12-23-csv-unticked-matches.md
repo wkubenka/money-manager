@@ -39,7 +39,7 @@
   - `MATCH_WINDOW_DAYS = 7`
   - `interface ImportMatch { expenseId: number; expenseMerchant: string; expenseDate: Ymd; row: NewImportRow; newRowsBefore: number }`. `row` replaces `csvMerchant`, `csvDate`, `amount` and `referenceNumber`. `newRowsBefore` is how many new rows come before it in the file.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `daysBetween`: `2026-01-29`/`2026-02-01` is 3 both ways round; `2025-12-31`/`2026-01-01` is 1; `2026-03-07`/`2026-03-09` is 2 (a clock change); the same day is 0; `2026-02-31` gives `NaN`.
   - `matches an entry up to 7 days either side, not 8`: a row on `2026-02-10` against entries on `02-03`, `02-17` (match) and `02-02`, `02-18` (new).
   - `the closest dates pair first`: entries 5 and 1 days from one row give the 1-day entry; one entry with rows 4 days and 0 days away goes to the later, closer row.
@@ -47,10 +47,10 @@
   - `an entry whose stored date isn't a real date never matches`.
   - `a match carries its row, with a guessed category and its place among the new rows`.
   - Delete `the pool is in id order`: the tie test replaces it.
-- [ ] **Step 2: Run them.** `npx vitest run src/lib/format/dates.test.ts src/lib/expenses/csv/importReview.test.ts`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Collect every pair with equal amounts inside the window, sort by days, then row order, then entry id, and take pairs whose row and entry are both free. Then walk the rows in file order to fill `newRows` and `matches`.
-- [ ] **Step 4: Run them again.** Expected: pass.
-- [ ] **Step 5: Commit.**
+- [x] **Step 2: Run them.** `npx vitest run src/lib/format/dates.test.ts src/lib/expenses/csv/importReview.test.ts`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Collect every pair with equal amounts inside the window, sort by days, then row order, then entry id, and take pairs whose row and entry are both free. Then walk the rows in file order to fill `newRows` and `matches`.
+- [x] **Step 4: Run them again.** Expected: pass.
+- [x] **Step 5: Commit.**
 
 ### Task 2: What's ticked and what's listed
 
@@ -69,11 +69,11 @@
   - `setListed(s: ImportSelection, listed: ListedRow[], on: boolean): ImportSelection`: one row or all of them
   - `chosen(review: ImportReview, s: ImportSelection): { rows: NewImportRow[]; matches: ImportMatch[] }`
 
-- [ ] **Step 1: Write the failing tests:** everything starts ticked; an unticked match's row is listed in file order; re-ticking takes it out and `chosen` has it once; an unticked match whose row is also unticked is in neither list; unticking after clearing every row still arrives ticked, and does so again after untick, clear, re-tick, untick; `setListed` leaves unlisted rows alone. Against the database: importing `chosen` with a match unticked stores the row, leaves the hand entry hand-entered, and a second `buildReview` gives `ALREADY_IMPORTED`.
-- [ ] **Step 2: Run them.** `npx vitest run src/lib/expenses/csv/importSelection.test.ts`. Expected: fail, no module.
-- [ ] **Step 3: Implement.** Each function returns new state and changes nothing it's given.
-- [ ] **Step 4: Run them again.** Expected: pass.
-- [ ] **Step 5: Commit.**
+- [x] **Step 1: Write the failing tests:** everything starts ticked; an unticked match's row is listed in file order; re-ticking takes it out and `chosen` has it once; an unticked match whose row is also unticked is in neither list; unticking after clearing every row still arrives ticked, and does so again after untick, clear, re-tick, untick; `setListed` leaves unlisted rows alone. Against the database: importing `chosen` with a match unticked stores the row, leaves the hand entry hand-entered, and a second `buildReview` gives `ALREADY_IMPORTED`.
+- [x] **Step 2: Run them.** `npx vitest run src/lib/expenses/csv/importSelection.test.ts`. Expected: fail, no module.
+- [x] **Step 3: Implement.** Each function returns new state and changes nothing it's given.
+- [x] **Step 4: Run them again.** Expected: pass.
+- [x] **Step 5: Commit.**
 
 ### Task 3: The modal and the docs
 
@@ -83,8 +83,8 @@
 **Interfaces:**
 - Consumes: everything from Task 2.
 
-- [ ] **Step 1: Use the selection.** One `$state` `ImportSelection` replaces `rowOn` and `matchOn`. The counts line, the select-all box, the button count and the import all read `listedRows` and `chosen`. The counts line gets `aria-live="polite"`.
-- [ ] **Step 2: Show the note.** An unticked match shows the exact copy in place of the arrow and the bank row. The note isn't dimmed or cut off.
-- [ ] **Step 3: Update the docs** to the new rule, pointing at the spec.
-- [ ] **Step 4: Check it.** `npm run check`, `npm test`, then the real screen on a scratch file: untick, re-tick, untick both, import, import again.
-- [ ] **Step 5: Commit.**
+- [x] **Step 1: Use the selection.** One `$state` `ImportSelection` replaces `rowOn` and `matchOn`. The counts line, the select-all box, the button count and the import all read `listedRows` and `chosen`. The counts line gets `aria-live="polite"`.
+- [x] **Step 2: Show the note.** An unticked match shows the exact copy in place of the arrow and the bank row. The note isn't dimmed or cut off.
+- [x] **Step 3: Update the docs** to the new rule, pointing at the spec.
+- [x] **Step 4: Check it.** `npm run check`, `npm test`, then the real screen on a scratch file: untick, re-tick, untick both, import, import again.
+- [x] **Step 5: Commit.**

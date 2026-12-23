@@ -1,5 +1,5 @@
 import type { Db, Statement } from '../../db/types';
-import type { Ymd } from '../../format/dates';
+import { daysBetween, type Ymd } from '../../format/dates';
 import type { SpendingCategory } from '../../spending/category';
 import { ACCOUNT_GONE, ExpenseRuleError, latestCategoryForMerchant } from '../expenses';
 import { unreadableDatesText } from '../expensesView';
@@ -9,6 +9,9 @@ export const ALREADY_IMPORTED = 'All transactions in this file have already been
 
 export const NO_TRANSACTIONS = 'No transactions were found in this file.';
 
+/** How far apart a hand entry and a bank row can be dated and still match: room for weekends and slow posting. */
+export const MATCH_WINDOW_DAYS = 7;
+
 export interface NewImportRow extends CsvRow {
 	category: SpendingCategory | null;
 }
@@ -17,10 +20,17 @@ export interface ImportMatch {
 	expenseId: number;
 	expenseMerchant: string;
 	expenseDate: Ymd;
-	csvMerchant: string;
-	csvDate: Ymd;
+	/** The bank row, ready to import as new if the match is turned down. */
+	row: NewImportRow;
+	/** How many of the review's new rows come before this one in the file. */
+	newRowsBefore: number;
+}
+
+interface HandEntry {
+	id: number;
+	merchant: string;
 	amount: number;
-	referenceNumber: string;
+	date: Ymd;
 }
 
 export interface ImportReview {
@@ -43,40 +53,63 @@ async function storedReferences(db: Db, accountId: number): Promise<Set<string>>
 	return new Set(rows.map((r) => r.reference_number));
 }
 
-/** Design steps 10 to 12: drop stored references, match hand entries by amount, guess categories. Reads only. */
+/**
+ * Pairs each row with at most one hand entry of the same amount, dated within the window. The closest dates pair
+ * first; ties go to the earlier row, then to the entry added first (`pool` is in id order).
+ */
+function matchEntries(rows: CsvRow[], pool: HandEntry[]): Map<CsvRow, HandEntry> {
+	const pairs = rows.flatMap((row) =>
+		pool
+			.filter((entry) => entry.amount === row.cents)
+			.map((entry) => ({ row, entry, days: daysBetween(entry.date, row.date) }))
+			.filter(({ days }) => days <= MATCH_WINDOW_DAYS)
+	);
+	// The sort is stable, so ties keep the order above.
+	pairs.sort((a, b) => a.days - b.days);
+	const matched = new Map<CsvRow, HandEntry>();
+	const used = new Set<HandEntry>();
+	for (const { row, entry } of pairs) {
+		if (matched.has(row) || used.has(entry)) continue;
+		matched.set(row, entry);
+		used.add(entry);
+	}
+	return matched;
+}
+
+/** Drops rows already imported, matches the rest to hand entries, and guesses categories. Reads only. */
 export async function buildReview(
 	db: Db,
 	accountId: number,
 	parsed: Extract<ParsedCsv, { ok: true }>
 ): Promise<ImportReview> {
 	const references = await storedReferences(db, accountId);
-	const pool = await db.select<{ id: number; merchant: string; amount: number; date: Ymd }>(
+	const pool = await db.select<HandEntry>(
 		'SELECT id, merchant, amount, date FROM expenses WHERE expense_account_id = ? AND is_imported = 0 ORDER BY id',
 		[accountId]
 	);
-	const used = new Set<number>();
+	const rows = parsed.rows.filter((row) => !references.has(row.referenceNumber));
+	const matched = matchEntries(rows, pool);
 	const newRows: NewImportRow[] = [];
 	const matches: ImportMatch[] = [];
 	const guesses = new Map<string, SpendingCategory | null>();
 
-	for (const row of parsed.rows) {
-		if (references.has(row.referenceNumber)) continue;
-		const entry = pool.find((e) => !used.has(e.id) && e.amount === row.cents);
-		if (entry) {
-			used.add(entry.id);
-			matches.push({
-				expenseId: entry.id,
-				expenseMerchant: entry.merchant,
-				expenseDate: entry.date,
-				csvMerchant: row.merchant,
-				csvDate: row.date,
-				amount: row.cents,
-				referenceNumber: row.referenceNumber
-			});
+	for (const csvRow of rows) {
+		if (!guesses.has(csvRow.merchant)) {
+			guesses.set(csvRow.merchant, await latestCategoryForMerchant(db, csvRow.merchant));
+		}
+		const row = { ...csvRow, category: guesses.get(csvRow.merchant) ?? null };
+		const entry = matched.get(csvRow);
+		if (!entry) {
+			newRows.push(row);
 			continue;
 		}
-		if (!guesses.has(row.merchant)) guesses.set(row.merchant, await latestCategoryForMerchant(db, row.merchant));
-		newRows.push({ ...row, category: guesses.get(row.merchant) ?? null });
+		matches.push({
+			expenseId: entry.id,
+			expenseMerchant: entry.merchant,
+			expenseDate: entry.date,
+			row,
+			newRowsBefore: newRows.length
+		});
 	}
 
 	let feedback: string | null = null;
@@ -99,7 +132,7 @@ export async function importReviewed(
 
 	const references = await storedReferences(db, accountId);
 	const fresh = rows.filter((r) => !references.has(r.referenceNumber));
-	const freshMatches = matches.filter((m) => !references.has(m.referenceNumber));
+	const freshMatches = matches.filter((m) => !references.has(m.row.referenceNumber));
 
 	const statements: Statement[] = [
 		...fresh.map((r) => ({
@@ -110,7 +143,7 @@ export async function importReviewed(
 		...freshMatches.map((m) => ({
 			sql: `UPDATE expenses SET is_imported = 1, reference_number = ?, updated_at = CURRENT_TIMESTAMP
 				WHERE id = ? AND expense_account_id = ? AND is_imported = 0 AND amount = ?`,
-			params: [m.referenceNumber, m.expenseId, accountId, m.amount]
+			params: [m.row.referenceNumber, m.expenseId, accountId, m.row.cents]
 		}))
 	];
 	const results = statements.length === 0 ? [] : await db.transaction(statements);
