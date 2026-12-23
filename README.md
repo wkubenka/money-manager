@@ -8,11 +8,10 @@ macOS only.
 
 ## Features
 
-- **Dashboard.** Your net worth, your current spending plan, critical numbers, recent expenses and your Rich Life Vision, with a windfall split for unexpected income.
+- **Dashboard.** Your net worth, your current spending plan, critical numbers and recent expenses, with a windfall split for unexpected income. Your Rich Life Vision sits here too: categorized goals that remind you what you're saving for.
 - **Spending Plans.** Split take-home income across Fixed Costs, Investments, Savings and Guilt-Free Spending, and see each against its ideal range. One plan is marked current and shows on the Dashboard.
 - **Net Worth.** Accounts in four categories: Assets, Investments, Savings and Debt. Net worth is Assets + Investments + Savings − Debt.
 - **Expenses.** Track expenses across accounts, with a tab for uncategorized ones. Import a bank CSV, with duplicates skipped and known merchants categorized for you.
-- **Rich Life Vision.** Categorized goals that remind you what you're saving for.
 
 ## Install
 
@@ -41,10 +40,11 @@ cargo test --manifest-path src-tauri/Cargo.toml    # Rust tests
 
 ## Releasing
 
-Bump the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commit, then tag and push:
+1. Run `npm version X.Y.Z --no-git-tag-version`. It updates `package.json` and `package-lock.json`.
+2. Set the same version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then run `cargo check --manifest-path src-tauri/Cargo.toml` to update `Cargo.lock`.
+3. Commit, then tag and push:
 
 ```bash
-npm version X.Y.Z --no-git-tag-version
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 

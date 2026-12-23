@@ -81,6 +81,8 @@ export class DocumentSession {
   /** The id of the document the open view shows; null while no document is showing. */
   private shownDocId: number | null = null;
   private closing = false;
+  /** An update is about to relaunch the app (see `refuseOpens`). */
+  private opensRefused = false;
   private version = 0;
   private changeSeq = 0;
   private readonly inFlightWrites = new Set<Promise<unknown>>();
@@ -126,12 +128,12 @@ export class DocumentSession {
   }
 
   createFile(target: string): Promise<void> {
-    return this.enqueue(() => this.createDocument(target));
+    return this.enqueueOpen(() => this.createDocument(target));
   }
 
   /** Like `createFile`, but the new document is filled from a validated backup of the old app. */
   importBackupTo(target: string, backup: Backup): Promise<void> {
-    return this.enqueue(() => this.createDocument(target, (db) => importBackup(db, backup)));
+    return this.enqueueOpen(() => this.createDocument(target, (db) => importBackup(db, backup)));
   }
 
   /**
@@ -141,7 +143,17 @@ export class DocumentSession {
    * A file that can't be reached opens its working copy read-only, or shows the unreachable screen.
    */
   openFile(target: string, opts: OpenOptions = {}): Promise<void> {
-    return this.enqueue(() => this.openDocument(target, opts));
+    return this.enqueueOpen(() => this.openDocument(target, opts));
+  }
+
+  /**
+   * On, every later request to open, create or import a file rejects with `DocumentError('restarting')`. An update
+   * turns it on before it closes the file and relaunches: the relaunch would kill a file opened in between with its
+   * lock still on the share, and the new instance would take that lock for another Mac's. Opens already queued
+   * run first, and the close that follows releases them.
+   */
+  refuseOpens(refuse: boolean): void {
+    this.opensRefused = refuse;
   }
 
   /** Offline or on the unreachable screen: mounts the recorded share if needed, then opens the file again. */
@@ -233,6 +245,11 @@ export class DocumentSession {
     const result = this.queue.then(op);
     this.queue = result.then(noop, noop);
     return result;
+  }
+
+  private async enqueueOpen(op: () => Promise<void>): Promise<void> {
+    if (this.opensRefused) throw new DocumentError('restarting');
+    return this.enqueue(op);
   }
 
   /** Queues work nobody awaits (timers, activity). Unexpected errors are logged; the result never rejects. */

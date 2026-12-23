@@ -40,7 +40,7 @@
 	}
 </script>
 
-<div role="main" class="flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
+<div role="main" class="flex min-h-full flex-col items-center justify-center gap-6 p-10 text-center">
 	<div class="leading-none">
 		<div class="font-sans text-[40px] leading-none font-normal text-vault-accent italic">Astute</div>
 		<div class="mt-1 text-[11px] tracking-[0.2em] text-vault-muted">MONEY</div>

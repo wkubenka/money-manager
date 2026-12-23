@@ -24,6 +24,9 @@ function setup(opts: { enabled?: boolean } = {}) {
   const deps: UpdateControllerDeps = {
     source,
     enabled: opts.enabled ?? true,
+    refuseOpens: vi.fn((refuse: boolean) => {
+      calls.push(refuse ? 'refuseOpens' : 'allowOpens');
+    }),
     closeFile: vi.fn(async () => {
       calls.push('closeFile');
     }),
@@ -32,7 +35,7 @@ function setup(opts: { enabled?: boolean } = {}) {
     }),
   };
   const controller = new UpdateController(deps);
-  return { controller, update, check, calls };
+  return { controller, update, check, calls, deps };
 }
 
 const AVAILABLE: UpdateState = { kind: 'available', version: '2.0.1' };
@@ -101,12 +104,15 @@ describe('UpdateController', () => {
     expect(get(controller.state)).toEqual({ kind: 'none' });
   });
 
-  it('a menu check that fails leaves the banner alone', async () => {
+  it('a menu check that fails leaves the banner alone and logs why', async () => {
     const { controller, check } = setup();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const offline = new Error('offline');
     await controller.checkAutomatically();
-    check.mockRejectedValue(new Error('offline'));
+    check.mockRejectedValue(offline);
     expect(await controller.checkFromMenu()).toBe('failed');
     expect(get(controller.state)).toEqual(AVAILABLE);
+    expect(err).toHaveBeenCalledWith(expect.any(String), offline);
   });
 
   it('update and restart downloads, closes the file, installs, then relaunches', async () => {
@@ -115,7 +121,7 @@ describe('UpdateController', () => {
     controller.state.subscribe((s) => seen.push(s.kind));
     await controller.checkAutomatically();
     await controller.updateAndRestart();
-    expect(calls).toEqual(['download', 'closeFile', 'install', 'relaunch']);
+    expect(calls).toEqual(['download', 'refuseOpens', 'closeFile', 'install', 'relaunch']);
     expect(seen.indexOf('downloading')).toBeGreaterThan(-1);
     expect(seen.indexOf('restarting')).toBeGreaterThan(seen.indexOf('downloading'));
   });
@@ -143,9 +149,38 @@ describe('UpdateController', () => {
     });
     await controller.checkAutomatically();
     await controller.updateAndRestart();
-    expect(calls).toEqual(['download', 'closeFile', 'install']);
+    expect(calls).toEqual(['download', 'refuseOpens', 'closeFile', 'install', 'allowOpens']);
     expect(get(controller.state)).toEqual(FAILED);
     expect(err).toHaveBeenCalled();
+  });
+
+  it('a failed relaunch shows the failure and lets files open again', async () => {
+    const { controller, calls, deps } = setup();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(deps.relaunch).mockImplementation(async () => {
+      calls.push('relaunch');
+      throw new Error('boom');
+    });
+    await controller.checkAutomatically();
+    await controller.updateAndRestart();
+    expect(calls).toEqual(['download', 'refuseOpens', 'closeFile', 'install', 'relaunch', 'allowOpens']);
+    expect(get(controller.state)).toEqual(FAILED);
+    expect(err).toHaveBeenCalled();
+  });
+
+  it('checks during the restart leave it alone', async () => {
+    const { controller, check, deps } = setup();
+    const gate = deferred();
+    vi.mocked(deps.closeFile).mockImplementation(() => gate.promise);
+    await controller.checkAutomatically();
+    const run = controller.updateAndRestart();
+    await vi.waitFor(() => expect(get(controller.state).kind).toBe('restarting'));
+    await controller.checkAutomatically();
+    expect(await controller.checkFromMenu()).toBe('found');
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(get(controller.state)).toEqual({ kind: 'restarting', version: '2.0.1' });
+    gate.resolve();
+    await run;
   });
 
   it('Try again after a failed download starts over', async () => {
@@ -158,7 +193,7 @@ describe('UpdateController', () => {
     await controller.checkAutomatically();
     await controller.updateAndRestart();
     await controller.updateAndRestart();
-    expect(calls).toEqual(['download', 'download', 'closeFile', 'install', 'relaunch']);
+    expect(calls).toEqual(['download', 'download', 'refuseOpens', 'closeFile', 'install', 'relaunch']);
   });
 
   it('a second click while downloading does nothing', async () => {
@@ -174,7 +209,7 @@ describe('UpdateController', () => {
     gate.resolve();
     await Promise.all([first, second]);
     expect(update.download).toHaveBeenCalledTimes(1);
-    expect(calls).toEqual(['download', 'closeFile', 'install', 'relaunch']);
+    expect(calls).toEqual(['download', 'refuseOpens', 'closeFile', 'install', 'relaunch']);
   });
 
   it('a check that lands mid-download leaves the banner alone', async () => {
@@ -252,6 +287,7 @@ describe('UpdateController', () => {
 
   it('a menu check that fails mid-download returns found', async () => {
     const s = await checkPendingDuringDownload();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const checking = s.controller.checkFromMenu();
     const run = s.controller.updateAndRestart();
     s.rejectCheck(new Error('offline'));
@@ -269,6 +305,55 @@ describe('UpdateController', () => {
     await controller.updateAndRestart();
     await controller.checkAutomatically();
     expect(get(controller.state)).toEqual(FAILED);
+  });
+
+  /** A failed download of 2.0.1, with 2.0.2 released since. */
+  async function failedWithNewerRelease() {
+    const s = setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    s.update.download.mockRejectedValue(new Error('boom'));
+    await s.controller.checkAutomatically();
+    await s.controller.updateAndRestart();
+    const newer = { version: '2.0.2', download: vi.fn(async () => {}), install: vi.fn(async () => {}) };
+    s.check.mockResolvedValue(newer);
+    return { ...s, newer };
+  }
+
+  it('Try again downloads the newer release an automatic check found after a failure', async () => {
+    const { controller, update, newer } = await failedWithNewerRelease();
+    await controller.checkAutomatically();
+    expect(get(controller.state)).toEqual({ kind: 'failed', version: '2.0.2' });
+    await controller.updateAndRestart();
+    expect(newer.download).toHaveBeenCalledTimes(1);
+    expect(update.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('an automatic check that finds nothing leaves a failed download alone', async () => {
+    const { controller, check } = await failedWithNewerRelease();
+    check.mockResolvedValue(null);
+    await controller.checkAutomatically();
+    expect(get(controller.state)).toEqual(FAILED);
+  });
+
+  it('a menu check after a failure offers the release it found', async () => {
+    const { controller, newer } = await failedWithNewerRelease();
+    expect(await controller.checkFromMenu()).toBe('found');
+    expect(get(controller.state)).toEqual({ kind: 'available', version: '2.0.2' });
+    await controller.updateAndRestart();
+    expect(newer.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('starting automatic checks twice keeps one timer, which either stop ends', async () => {
+    vi.useFakeTimers();
+    const { controller, check } = setup();
+    controller.startAutomaticChecks();
+    const stop = controller.startAutomaticChecks();
+    expect(check).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+    expect(check).toHaveBeenCalledTimes(2);
+    stop();
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it('checks at launch and every 6 hours until stopped', async () => {

@@ -43,6 +43,7 @@
 			const u = new UpdateController({
 				source: new TauriUpdateSource(),
 				enabled: !import.meta.env.DEV,
+				refuseOpens: (refuse) => s.refuseOpens(refuse),
 				closeFile: () => closeFileAction(s),
 				relaunch,
 			});
@@ -120,7 +121,7 @@
 				{#if updates}
 					<UpdateBanner controller={updates} />
 				{/if}
-				<div class="min-h-0 flex-1">
+				<div class="min-h-0 flex-1 overflow-y-auto">
 					{#if view.kind === 'none'}
 						<Welcome error={view.error} />
 					{:else if view.kind === 'unreachable'}

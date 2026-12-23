@@ -250,7 +250,7 @@ During the Expenses port, the builder asks the author for one or two real CSV ex
    - Launch flow, File menu, JSON import.
    - Run the manual checks on the real SMB share with both Macs, including the macOS permission check after an update.
 3. **Port features** page by page: Net worth → Spending plans → Dashboard → Expenses (incl. CSV import) → Debt payoff (deferred, issue #23) → Settings. Port tests alongside each.
-4. **Release:** updater, tag-based builds, switchover on the repo, docs and site updates. Designed in `docs/superpowers/specs/2026-12-19-release-and-updates-design.md` and built by that plan.
+4. **Release:** updater, tag-based builds, switchover on the repo, docs and site updates. Designed in `docs/superpowers/specs/2026-12-19-release-and-updates-design.md` and built by `docs/superpowers/plans/2026-12-20-release-and-updates.md`.
 
 ## Left to the builder
 
