@@ -86,6 +86,7 @@ The author said "go for it" after I named approach 1.
 - At launch, then every 6 hours while the app runs. The exact interval is the builder's call; the app may stay open for days.
 - When the author picks **Check for Updates…**. It sits in the Astute Money menu, directly below About.
 - An automatic check that fails (offline, or GitHub down) says nothing.
+- A check gives up after 30 seconds and a download after 5 minutes, so a stalled connection ends as a failure.
 
 ### The banner
 
@@ -93,14 +94,14 @@ The author said "go for it" after I named approach 1.
 - **Available.** "Astute Money {version} is available." with **Later** and **Update and restart**.
   - **Later** hides it for the rest of this run. Later automatic checks in the same run don't bring it back, but **Check for Updates…** does.
 - **Downloading.** "Downloading Astute Money {version}…", with both buttons disabled. A percentage is optional.
-- **Failed.** "Couldn't download the update." with **Try again**.
+- **Failed.** "Couldn't download the update." with **Try again**. It stays through automatic checks, and **Try again** gets the newest release they found.
 
 ### Update and restart
 
 The order matters. A failed download must leave the file open and untouched.
 
 1. Download and verify the update. The plugin checks the signature.
-2. Close the file through `closeFileAction(session)`, exactly as `quitApp` does: it writes back pending changes and deletes the lock. If writing back fails, the changes stay in the working copy on this Mac and go up at the next open, as they do on Quit. The update still installs and relaunches, just as Quit still exits *(my call)*. The relaunch reopens the file, which sends those changes up once the share is reachable.
+2. Close the file through `closeFileAction(session)`, exactly as `quitApp` does: it writes back pending changes and deletes the lock. If writing back fails, the changes stay in the working copy on this Mac and go up at the next open, as they do on Quit. The update still installs and relaunches, just as Quit still exits *(my call)*. The relaunch reopens the file, which sends those changes up once the share is reachable. From here until the relaunch, the session refuses to open, create or import a file: the relaunch would kill it with its lock still on the share. If the install or relaunch fails, files open again.
 3. Install the update.
 4. Relaunch. The existing launch flow reopens the settings' `lastFile`.
 
@@ -142,7 +143,7 @@ The author approved this order on 2026-12-19:
    A scratch file means a surprise costs nothing.
 6. **Final export and import.**
    - The author exports a fresh backup from the old app (Settings → Data). The backup taken on 2026-12-19 will be stale by then.
-   - In v2, **Import from backup…** (on the Welcome screen, or Settings → File) creates the real `.astute` file on the share. If an earlier test `My Money.astute` is still there, rename it first, with no Mac having it open.
+   - In v2, **Import from an Astute Money backup (.json)…** on the Welcome screen, or **Import from backup…** on Settings → File, creates the real `.astute` file on the share. If an earlier test `My Money.astute` is still there, rename it first, with no Mac having it open.
    - The backup file is real financial data. It never goes into the repository; the author keeps or deletes it privately.
 7. **Release v2.0.1** to test updates end to end.
    - Bump the three version numbers and tag. The release publishes on its own.

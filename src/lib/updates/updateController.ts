@@ -17,6 +17,8 @@ export interface UpdateControllerDeps {
   source: UpdateSource;
   /** False in dev builds. */
   enabled: boolean;
+  /** `session.refuseOpens`: a file opened between the close and the relaunch would leave its lock on the share. */
+  refuseOpens: (refuse: boolean) => void;
   /** closeFileAction(session); never throws. */
   closeFile: () => Promise<void>;
   relaunch: () => Promise<void>;
@@ -27,6 +29,7 @@ export class UpdateController {
   private readonly store = writable<UpdateState>({ kind: 'none' });
   private current: UpdateState = { kind: 'none' };
   private found: FoundUpdate | null = null;
+  private stopChecks: (() => void) | null = null;
 
   readonly state: Readable<UpdateState> = { subscribe: this.store.subscribe };
 
@@ -51,7 +54,13 @@ export class UpdateController {
     } catch {
       return;
     }
-    // Only none and available move on an automatic check; hidden, failed and busy states stay.
+    // The failure stays on screen, but Try again gets the latest release: it may replace a broken one.
+    if (this.current.kind === 'failed' && update) {
+      this.found = update;
+      this.set({ kind: 'failed', version: update.version });
+      return;
+    }
+    // Otherwise only none and available move on an automatic check; hidden, failed and busy states stay.
     if (this.current.kind !== 'none' && this.current.kind !== 'available') return;
     if (update) {
       this.found = update;
@@ -67,7 +76,8 @@ export class UpdateController {
     let update: FoundUpdate | null;
     try {
       update = await this.deps.source.check();
-    } catch {
+    } catch (e) {
+      console.error('Astute Money: update check failed', e);
       // An update started while the check ran: the banner already says Downloading.
       return this.busy ? 'found' : 'failed';
     }
@@ -102,19 +112,28 @@ export class UpdateController {
       return;
     }
     this.set({ kind: 'restarting', version });
+    this.deps.refuseOpens(true);
     try {
       await this.deps.closeFile();
       await found.install();
       await this.deps.relaunch();
     } catch (e) {
       console.error('Astute Money: update install failed', e);
+      this.deps.refuseOpens(false);
       this.set({ kind: 'failed', version });
     }
   }
 
+  /** Checks now and on a timer. While that runs, another call only returns the same stop. */
   startAutomaticChecks(intervalMs: number = UPDATE_CHECK_INTERVAL_MS): () => void {
+    if (this.stopChecks) return this.stopChecks;
     void this.checkAutomatically();
     const timer = setInterval(() => void this.checkAutomatically(), intervalMs);
-    return () => clearInterval(timer);
+    const stop = () => {
+      clearInterval(timer);
+      if (this.stopChecks === stop) this.stopChecks = null;
+    };
+    this.stopChecks = stop;
+    return stop;
   }
 }
