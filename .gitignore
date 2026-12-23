@@ -6,3 +6,11 @@ node_modules
 /.claude/settings.local.json
 /site/app.css
 /site/app.*.css
+
+# Left over from the old Laravel app in older checkouts: secrets and real data.
+.env
+/bootstrap
+/database
+/public
+/storage
+/vendor
