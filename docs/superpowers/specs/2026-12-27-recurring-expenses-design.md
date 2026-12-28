@@ -105,6 +105,7 @@ Backups from the old app hold no recurring items, so that import is unchanged.
 
 - If a CSV with this month's charge is imported before the item's day, the item still adds its own expense on its day, and one must be deleted by hand. The account in question won't be imported any more.
 - A Mac whose clock is ahead adds expenses early, but never twice.
+- Correcting the day of an item just created follows the editing rules, not the new-item ones. On December 27, changing day 5 to 30 still starts in January, and changing day 31 to 5 adds a December 5 expense at once. Removing the item and adding it again starts it fresh.
 
 ## Left to the builder
 
