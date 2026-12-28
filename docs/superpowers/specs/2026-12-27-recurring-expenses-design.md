@@ -1,6 +1,6 @@
 # Recurring expenses
 
-Draft, 2026-12-27. Items marked *My call* were settled by the designer, not the author.
+Approved by the author on 2026-12-27. Items marked *My call* were settled by the designer, not the author.
 
 ## Why
 
@@ -10,7 +10,9 @@ Nearly everything the author keeps from one account's CSV import is a recurring 
 
 - Set an item up once, and its expense appears each month with nothing to do.
 - An added expense is an ordinary expense: totals, the Dashboard, editing, deleting and CSV matching need no changes.
-- No month is added twice or missed, including across two Macs and after weeks without opening the file.
+- No month is added twice or missed, including after weeks without opening the file.
+
+The author has one Mac so far; a second is a future setup. The file rules below keep working when it arrives, but nothing here needs a check on two Macs.
 
 ## Non-goals
 
@@ -28,7 +30,7 @@ Nearly everything the author keeps from one account's CSV import is a recurring 
 
 ## Approaches
 
-- **Store the items and add real expenses when they're due (picked by the author).** Everything downstream works as it is. It needs a file format change, so both Macs need the new version.
+- **Store the items and add real expenses when they're due (picked by the author).** Everything downstream works as it is. It needs a file format change, so older versions can't open the file afterwards.
 - **Store the items and calculate their expenses for display.** Every list and total would have to blend them in, raising an amount would rewrite past months, and changing one month would need exceptions.
 - **A "Copy last month" button.** No format change, but it's a monthly chore and it copies one-off expenses too.
 
@@ -104,7 +106,7 @@ Schema step 2 adds one table and touches no existing one. *My call* on names:
 | `last_added_month` | `YYYY-MM`: the last month actually added, or null if none yet |
 | `created_at`, `updated_at` | as in other tables |
 
-Follow CLAUDE.md's schema rules: a new step, its snapshot, and `docs/astute-file-format.md` (script, tables, version history, and prose saying that Astute adds these expenses and what another program must keep in step). Once the new version upgrades a file, older versions refuse it. The release notes must say to update both Macs.
+Follow CLAUDE.md's schema rules: a new step, its snapshot, and `docs/astute-file-format.md` (script, tables, version history, and prose saying that Astute adds these expenses and what another program must keep in step). Once the new version upgrades a file, older versions refuse it. The release notes must say so. That includes the installed app: a development build must never open the author's real file before the release.
 
 Issue #20 lands with this: a test that migrates a version-1 file with rows in every table and checks that they survive, plus its CLAUDE.md note.
 
