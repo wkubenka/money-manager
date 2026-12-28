@@ -21,16 +21,22 @@ export async function quitApp(session: DocumentSession): Promise<void> {
   }
 }
 
-/** Activity tracking, change checks on focus, and the quit flow (Cmd+Q, window close, Dock quit, logout). */
-export async function installLifecycle(session: DocumentSession): Promise<void> {
-  const active = () => session.noteActivity();
+/**
+ * Activity tracking, change checks on focus, and the quit flow (Cmd+Q, window close, Dock quit, logout).
+ * `onActivity` runs after the session has noted each activity.
+ */
+export async function installLifecycle(session: DocumentSession, onActivity?: () => void): Promise<void> {
+  const active = () => {
+    session.noteActivity();
+    onActivity?.();
+  };
   window.addEventListener('pointerdown', active);
   window.addEventListener('keydown', active);
 
   const win = getCurrentWindow();
   await win.onFocusChanged(({ payload: focused }) => {
     if (!focused) return;
-    session.noteActivity();
+    active();
     void attempt(() => session.checkForChanges());
   });
   await win.onCloseRequested((event) => {

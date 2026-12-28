@@ -33,11 +33,16 @@
 
 	const session = getSession();
 	const editable = canEdit(session);
-	const today = localToday();
+	// Read again at each load: the app reloads the pages at the first use on a new day.
+	let today = $state(localToday());
 
 	let tab = $state<ExpenseTab>({ kind: 'all' });
 	let limit = $state(PAGE_SIZE);
-	const q = liveQuery((db) => loadExpensesPage(db, tab, limit, today));
+	const q = liveQuery((db) => {
+		const now = localToday();
+		today = now;
+		return loadExpensesPage(db, tab, limit, now);
+	});
 	const data = $derived(q.data);
 
 	const db = session.pinnedDb();
