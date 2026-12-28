@@ -11,9 +11,13 @@
 	import { loadVisionBoard } from '$lib/visions/visions';
 
 	const editable = canEdit(getSession());
-	// Captured once, when the page mounts.
-	const today = localToday();
-	const q = liveQuery((db) => loadDashboard(db, today));
+	// Read again at each load: the app reloads the pages at the first use on a new day.
+	let today = $state(localToday());
+	const q = liveQuery((db) => {
+		const now = localToday();
+		today = now;
+		return loadDashboard(db, now);
+	});
 	const visions = liveQuery(loadVisionBoard);
 
 	const data = $derived(q.data);

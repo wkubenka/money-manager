@@ -4,6 +4,7 @@ import type { NodeDbDriver } from '../testing/nodeDriver';
 import { addExpenseAccount } from './expenseAccounts';
 import { addExpense } from './expenses';
 import { loadExpensesPage } from './pageData';
+import { addRecurring } from './recurring';
 
 let db: NodeDbDriver;
 let dispose: () => Promise<void>;
@@ -42,5 +43,16 @@ describe('loadExpensesPage', () => {
 		const page = await loadExpensesPage(db, { kind: 'account', id: 999 }, 25, '2026-12-14');
 		expect(page.tab).toEqual({ kind: 'all' });
 		expect(page.expenses).toHaveLength(1);
+	});
+
+	it("loads the shown account's recurring expenses, and none on other tabs", async () => {
+		const a = await addExpenseAccount(db, 'Checking');
+		const b = await addExpenseAccount(db, 'Card');
+		const rent = { merchant: 'Rent', category: 'fixed_costs', amount: 220000, day: 1 } as const;
+		await addRecurring(db, a, rent, '2026-12-14');
+		await addRecurring(db, b, { ...rent, merchant: 'Gym' }, '2026-12-14');
+		const page = await loadExpensesPage(db, { kind: 'account', id: a }, 25, '2026-12-14');
+		expect(page.recurring.map((r) => r.merchant)).toEqual(['Rent']);
+		expect((await loadExpensesPage(db, { kind: 'all' }, 25, '2026-12-14')).recurring).toEqual([]);
 	});
 });

@@ -1,6 +1,8 @@
+import { rawDollars } from '../format/money';
 import { CATEGORY } from '../spending/category';
 import type { ExpenseAccount } from './expenseAccounts';
 import type { ExpenseTab } from './expenseList';
+import type { RecurringExpense } from './recurring';
 
 export interface TabItem {
 	key: string;
@@ -82,4 +84,24 @@ export function skippedAtImportText(n: number): string {
 	return n === 1
 		? '1 row changed on another Mac while you reviewed, so it was skipped. Import the file again to check it.'
 		: `${n} rows changed on another Mac while you reviewed, so they were skipped. Import the file again to check them.`;
+}
+
+/** A day of the month: `1st`, `22nd`, `31st`. */
+export function dayLabel(day: number): string {
+	const teen = day >= 11 && day <= 13;
+	return `${day}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][day % 10] ?? 'th')}`;
+}
+
+/** Ignored items are left out, as they are from month totals. */
+export function recurringTotalText(items: RecurringExpense[]): string {
+	const cents = items.reduce((sum, item) => (item.category === 'ignored' ? sum : sum + item.amount), 0);
+	return `${rawDollars(cents, 2)} a month`;
+}
+
+/** What else goes when an account with this many recurring expenses is deleted. */
+export function deleteAccountText(recurring: number): string {
+	const undo = 'This action cannot be undone.';
+	if (recurring === 0) return undo;
+	if (recurring === 1) return `Its recurring expense is deleted too. ${undo}`;
+	return `Its ${recurring} recurring expenses are deleted too. ${undo}`;
 }

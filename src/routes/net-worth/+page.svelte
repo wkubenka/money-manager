@@ -11,8 +11,12 @@
 	import PageHeading from '$lib/ui/PageHeading.svelte';
 
 	const editable = canEdit(getSession());
-	const q = liveQuery(loadNetWorthPage);
-	const today = localToday();
+	// Read again at each load: the app reloads the pages at the first use on a new day.
+	let today = $state(localToday());
+	const q = liveQuery((db) => {
+		today = localToday();
+		return loadNetWorthPage(db);
+	});
 
 	const data = $derived(q.data);
 	const totals = $derived(data ? categoryTotals(data.accounts) : null);

@@ -86,6 +86,18 @@ export const MIGRATIONS: Statement[][] = [
     'INSERT INTO profile DEFAULT VALUES',
     'INSERT INTO windfall_plan DEFAULT VALUES',
     'INSERT INTO document_meta (id) VALUES (1)'
+  ].map((sql) => ({ sql })),
+  [
+    `CREATE TABLE recurring_expenses (${ID},
+      expense_account_id INTEGER NOT NULL REFERENCES expense_accounts(id) ON DELETE CASCADE,
+      merchant TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      day_of_month INTEGER NOT NULL CHECK (day_of_month BETWEEN 1 AND 31),
+      next_due_month TEXT NOT NULL,
+      last_added_month TEXT,
+      ${TS})`,
+    'CREATE INDEX recurring_expenses_expense_account_id_index ON recurring_expenses(expense_account_id)'
   ].map((sql) => ({ sql }))
 ];
 

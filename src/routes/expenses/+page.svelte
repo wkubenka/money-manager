@@ -18,6 +18,7 @@
 		updateExpense,
 		type Expense
 	} from '$lib/expenses/expenses';
+	import RecurringModal from '$lib/expenses/RecurringModal.svelte';
 	import RemoveExpenseModal from '$lib/expenses/RemoveExpenseModal.svelte';
 	import type { SpendingCategory } from '$lib/spending/category';
 	import { PAGE_SIZE, type ExpenseTab } from '$lib/expenses/expenseList';
@@ -33,11 +34,16 @@
 
 	const session = getSession();
 	const editable = canEdit(session);
-	const today = localToday();
+	// Read again at each load: the app reloads the pages at the first use on a new day.
+	let today = $state(localToday());
 
 	let tab = $state<ExpenseTab>({ kind: 'all' });
 	let limit = $state(PAGE_SIZE);
-	const q = liveQuery((db) => loadExpensesPage(db, tab, limit, today));
+	const q = liveQuery((db) => {
+		const now = localToday();
+		today = now;
+		return loadExpensesPage(db, tab, limit, now);
+	});
 	const data = $derived(q.data);
 
 	const db = session.pinnedDb();
@@ -56,13 +62,17 @@
 	let bulk = $state<{ merchant: string; category: SpendingCategory; count: number } | null>(null);
 	let bulkOpen = $state(false);
 	let importOpen = $state(false);
+	let recurringOpen = $state(false);
 	let skippedAtImport = $state<string | null>(null);
 
-	// The modal is mounted only on an account tab. If that account vanishes (another Mac deleted it) the page
-	// falls back to All without selectTab, so close the modal here or it would reopen on the next account tab.
+	// These modals are mounted only on an account tab. If that account vanishes (another Mac deleted it) the page
+	// falls back to All without selectTab, so close them here or they would reopen on the next account tab.
 	$effect(() => {
 		const shown = data?.tab;
-		if (shown?.kind !== 'account' || !data?.accounts.some((a) => a.id === shown.id)) importOpen = false;
+		if (shown?.kind !== 'account' || !data?.accounts.some((a) => a.id === shown.id)) {
+			importOpen = false;
+			recurringOpen = false;
+		}
 	});
 
 	/** Every tab change goes through here: it resets paging and closes an open rename or row edit. */
@@ -71,6 +81,7 @@
 		limit = PAGE_SIZE;
 		skippedAtImport = null;
 		importOpen = false;
+		recurringOpen = false;
 		cancelRename();
 		editingId = null;
 		await q.refresh();
@@ -297,6 +308,7 @@
 						error={renameError}
 						editable={$editable}
 						{busy}
+						onrecurring={() => (recurringOpen = true)}
 						onimport={() => (importOpen = true)}
 						onrename={startRename}
 						onsave={saveRename}
@@ -417,8 +429,23 @@
 						await q.refresh();
 					}}
 				/>
+				<RecurringModal
+					bind:open={recurringOpen}
+					{db}
+					accountId={account.id}
+					accountName={account.name}
+					items={data.recurring}
+					editable={$editable}
+					onchanged={q.refresh}
+				/>
 			{/key}
 		{/if}
 	{/if}
-	<DeleteAccountModal bind:open={confirmingDelete} editable={$editable} {busy} onconfirm={deleteAccount} />
+	<DeleteAccountModal
+		bind:open={confirmingDelete}
+		editable={$editable}
+		{busy}
+		recurring={data.recurring.length}
+		onconfirm={deleteAccount}
+	/>
 {/if}

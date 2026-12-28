@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { SpendingCategory } from '../spending/category';
 import {
 	avatarLetter,
+	dayLabel,
+	deleteAccountText,
 	importButtonText,
 	importCountsText,
 	needsCategorizingText,
+	recurringTotalText,
 	resolveTab,
 	sameTab,
 	skippedAtImportText,
@@ -91,5 +95,32 @@ describe('avatarLetter', () => {
 	it("gives '?' for empty and '0'", () => {
 		expect(avatarLetter('0')).toBe('?');
 		expect(avatarLetter('')).toBe('?');
+	});
+});
+
+describe('recurring expenses', () => {
+	it('day labels', () => {
+		expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(dayLabel).join(' ')).toBe(
+			'1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 31st'
+		);
+	});
+
+	it('the monthly total leaves out Ignored', () => {
+		const item = (amount: number, category: SpendingCategory) => ({ id: 1, accountId: 1, merchant: 'M', day: 1, amount, category });
+		expect(recurringTotalText([])).toBe('$0.00 a month');
+		expect(
+			recurringTotalText([
+				item(220000, 'fixed_costs'),
+				item(6500, 'fixed_costs'),
+				item(5000, 'guilt_free'),
+				item(9900, 'ignored')
+			])
+		).toBe('$2,315.00 a month');
+	});
+
+	it('deleting an account says its recurring expenses go too', () => {
+		expect(deleteAccountText(0)).toBe('This action cannot be undone.');
+		expect(deleteAccountText(1)).toBe('Its recurring expense is deleted too. This action cannot be undone.');
+		expect(deleteAccountText(3)).toBe('Its 3 recurring expenses are deleted too. This action cannot be undone.');
 	});
 });

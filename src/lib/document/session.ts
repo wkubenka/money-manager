@@ -204,6 +204,18 @@ export class DocumentSession {
     this.raiseBarrier(this.runInBackground(() => this.resume()));
   }
 
+  /** The lock was let go for idleness, and nothing has asked for it back: a write now would retake it. */
+  isIdle(): boolean {
+    return this.idleReleased;
+  }
+
+  /** Makes every page load its data again, as after a reload. Does nothing while no document is showing. */
+  refreshPages(): void {
+    if (!this.doc || this.current.kind !== 'open') return;
+    this.version++;
+    this.updateView(this.doc, { version: this.version });
+  }
+
   /** Back to the document that is still open (the warning was for another file), else the welcome screen. */
   cancelLockWarning(): void {
     if (this.current.kind !== 'lockWarning') return;

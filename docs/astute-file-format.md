@@ -11,7 +11,7 @@ The file usually lives on a network share (SMB) and may be open in Astute on mor
 | Container | SQLite 3 database, UTF-8 text |
 | File extension | `.astute` |
 | `PRAGMA application_id` | `0x41535455` (decimal `1095980117`; the ASCII bytes "ASTU") |
-| Schema version (`PRAGMA user_version`) | `1` |
+| Schema version (`PRAGMA user_version`) | `2` |
 | Journal mode | Rollback journal (SQLite's default). Never WAL. |
 | Foreign keys | Declared in the schema. SQLite only enforces them on a connection that runs `PRAGMA foreign_keys = ON`. |
 | Lock file | `<file name>.lock` in the same folder, JSON |
@@ -33,6 +33,8 @@ Astute copies the file to a local working copy, then checks it:
 3. If `user_version` is lower, Astute upgrades the working copy one version at a time.
 4. It then repairs two rules if they're broken (see [Rules the data follows](#rules-the-data-follows)).
 5. If it upgraded or repaired anything and the file is open for editing, it saves the file back.
+
+Once a file is open for editing, Astute also adds an expense for every [recurring expense](#recurring_expenses) due by today, and saves the file if there were any. It does the same the first time someone uses the app on a new day.
 
 Another program should make the same three checks. Don't write to a file whose `user_version` you don't know: it may have columns or rules you would break.
 
@@ -171,6 +173,23 @@ Individual expenses, entered by hand or imported from a bank's CSV file. A progr
 | `created_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
 | `updated_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
 
+### `recurring_expenses`
+
+Expenses that come around every month, such as rent. Each one belongs to an account. On its day, Astute adds an ordinary row to `expenses` with the same account, merchant, amount and category, `is_imported = 0` and no `reference_number`. Nothing links that row back to this table.
+
+| Column | Type | Null | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER PRIMARY KEY | no | — | |
+| `expense_account_id` | INTEGER | no | — | The account. Deleting the account deletes its recurring expenses. |
+| `merchant` | TEXT | no | — | |
+| `amount` | INTEGER | no | — | Cents. Forms require at least 1. |
+| `category` | TEXT | no | — | See [Allowed values](#allowed-values). |
+| `day_of_month` | INTEGER | no | — | 1 to 31, checked by the schema. In a month without that day, it's due on the month's last day. |
+| `next_due_month` | TEXT | no | — | `YYYY-MM`. The next month to add. |
+| `last_added_month` | TEXT | yes | — | `YYYY-MM`. The last month added. NULL if none has been. |
+| `created_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
+| `updated_at` | TEXT | no | `CURRENT_TIMESTAMP` | |
+
 ### `windfall_plan`
 
 One row. How to split unexpected money, such as a bonus.
@@ -219,6 +238,7 @@ One row, whose `id` is always 1 (a CHECK constraint enforces it). Astute updates
 | `spending_plan_items.spending_plan_id` | `spending_plans.id` | CASCADE |
 | `rich_life_visions.rich_life_vision_category_id` | `rich_life_vision_categories.id` | SET NULL |
 | `expenses.expense_account_id` | `expense_accounts.id` | CASCADE |
+| `recurring_expenses.expense_account_id` | `expense_accounts.id` | CASCADE |
 
 SQLite only applies these on a connection that has run `PRAGMA foreign_keys = ON`. Without it, deleting a plan leaves its items behind.
 
@@ -229,6 +249,7 @@ SQLite only applies these on a connection that has run `PRAGMA foreign_keys = ON
 | `spending_plan_items_spending_plan_id_index` | `spending_plan_items` | `spending_plan_id` |
 | `expenses_expense_account_id_index` | `expenses` | `expense_account_id` |
 | `expenses_expense_account_id_reference_number_index` | `expenses` | `expense_account_id`, `reference_number` |
+| `recurring_expenses_expense_account_id_index` | `recurring_expenses` | `expense_account_id` |
 
 ## Allowed values
 
@@ -236,6 +257,7 @@ SQLite only applies these on a connection that has run `PRAGMA foreign_keys = ON
 | --- | --- |
 | `spending_plan_items.category` | `fixed_costs`, `investments`, `savings` |
 | `expenses.category` | `fixed_costs`, `investments`, `savings`, `guilt_free`, `ignored`, or NULL |
+| `recurring_expenses.category` | `fixed_costs`, `investments`, `savings`, `guilt_free`, `ignored` |
 | `net_worth_accounts.category` | `assets`, `investments`, `savings`, `debt` |
 | `debt_scenarios.strategy` | `avalanche`, `snowball` |
 
@@ -247,7 +269,7 @@ What they mean:
   - `savings`: Savings, 5–10%
   - `guilt_free`: Guilt-Free, 20–35%
 
-  Astute only creates plan items in the first three, because Guilt-Free is whatever is left. A file filled from an old-app backup can also hold `guilt_free` or `ignored` plan items; Astute counts them as planned spending, which lowers Guilt-Free. Expenses can also be `ignored` (Ignored), which leaves them out of spending totals.
+  Astute only creates plan items in the first three, because Guilt-Free is whatever is left. A file filled from an old-app backup can also hold `guilt_free` or `ignored` plan items; Astute counts them as planned spending, which lowers Guilt-Free. Expenses and recurring expenses can also be `ignored` (Ignored), which leaves them out of spending totals.
 - **Account categories.** `assets` (things you own), `investments`, `savings` (cash reserves) and `debt` (what you owe).
 - **Debt strategies.** `avalanche` pays the highest interest rate first and `snowball` pays the smallest balance first.
 
@@ -259,6 +281,8 @@ Astute doesn't check these values when it reads a file. A value that isn't liste
 - When there's at least one spending plan, exactly one has `is_current = 1`. Astute won't delete the only plan.
 - At least one `net_worth_accounts` row has `is_emergency_fund = 1`.
 - The four `windfall_plan` percents are whole numbers from 0 to 100 that add up to 100.
+- A recurring expense's `next_due_month` is always after its `last_added_month`. Every month before `next_due_month` is settled: its expense was added, or there was none to add. So deleting an added expense doesn't bring it back. A program that adds a due expense itself must insert the expense and move both months in one transaction, or Astute will add it again.
+- A program that adds a recurring expense, or changes its `day_of_month`, must also set `next_due_month`: the first month whose due date is today or later and that comes after `last_added_month`. Otherwise Astute may add an expense dated in the past. A `next_due_month` that isn't a real `YYYY-MM` is never added.
 - There are no more spending plans, plan items or saved debt scenarios than the limits in the [Quick reference](#quick-reference).
 
 Each time Astute opens a file, it repairs two of these, and saves the repair if the file is open for editing:
@@ -442,6 +466,21 @@ CREATE INDEX expenses_expense_account_id_index ON expenses(expense_account_id);
 
 CREATE INDEX expenses_expense_account_id_reference_number_index ON expenses(expense_account_id, reference_number);
 
+CREATE TABLE recurring_expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  expense_account_id INTEGER NOT NULL REFERENCES expense_accounts(id) ON DELETE CASCADE,
+  merchant TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  day_of_month INTEGER NOT NULL CHECK (day_of_month BETWEEN 1 AND 31),
+  next_due_month TEXT NOT NULL,
+  last_added_month TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX recurring_expenses_expense_account_id_index ON recurring_expenses(expense_account_id);
+
 CREATE TABLE windfall_plan (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   savings_percent INTEGER NOT NULL DEFAULT 30,
@@ -477,7 +516,7 @@ INSERT INTO document_meta (id) VALUES (1);
 INSERT INTO net_worth_accounts (category, name, balance, sort_order, is_emergency_fund)
 VALUES ('savings', 'Emergency Fund', 0, 0, 1);
 
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 PRAGMA application_id = 1095980117;
 ```
 
@@ -496,6 +535,7 @@ Then put the file on the share the way [Writing](#writing) publishes one: copy i
 | Version | Changes |
 | --- | --- |
 | 1 | First version. |
+| 2 | Added the `recurring_expenses` table. |
 
 ## Keeping this document current
 

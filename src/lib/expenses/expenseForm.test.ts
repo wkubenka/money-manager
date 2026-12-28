@@ -82,3 +82,13 @@ describe('shouldFillCategory', () => {
 		expect(shouldFillCategory({ ...full, merchant: '  ', category: '' })).toBe(false);
 	});
 });
+
+describe('addFieldsFor on a new day', () => {
+	const typed = { ...full, date: '2026-12-31' };
+	it('moves on a date the form filled in itself', () => {
+		expect(addFieldsFor({ kind: 'all' }, typed, [3], '2027-01-01', '2026-12-31')).toEqual({ ...typed, date: '2027-01-01' });
+	});
+	it('leaves a date the person chose', () => {
+		expect(addFieldsFor({ kind: 'all' }, typed, [3], '2027-01-01', '2026-12-30').date).toBe('2026-12-31');
+	});
+});

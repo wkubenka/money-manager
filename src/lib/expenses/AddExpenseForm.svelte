@@ -36,9 +36,13 @@
 	const selectClass =
 		'w-full rounded-md border border-vault-input-bd bg-vault-input px-2 py-1 text-[13px] text-vault-text focus:border-vault-accent focus:outline-none disabled:opacity-50';
 
-	// A tab change or a changed account list re-derives the account and fills in today's date.
+	/** The date the form filled in itself, to tell it from one the person chose. */
+	let filledDate = '';
+
+	// A tab change, a changed account list or a new day re-derives the account and fills in today's date.
 	$effect(() => {
-		const next = addFieldsFor(tab, untrack(() => fields), accountIds, today);
+		const next = addFieldsFor(tab, untrack(() => fields), accountIds, today, filledDate);
+		filledDate = today;
 		untrack(() => {
 			if (next.accountId !== fields.accountId) fields.accountId = next.accountId;
 			if (next.date !== fields.date) fields.date = next.date;

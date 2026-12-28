@@ -9,6 +9,7 @@
 	import { isFileDrag } from '$lib/expenses/csv/readCsvFile';
 	import { installLifecycle } from '$lib/app/lifecycle';
 	import { installAppMenu } from '$lib/app/menu';
+	import { RecurringRunner } from '$lib/app/recurringRunner';
 	import { fileLabel } from '$lib/document/naming';
 	import type { DocumentSession } from '$lib/document/session';
 	import type { SessionView } from '$lib/document/sessionTypes';
@@ -48,9 +49,11 @@
 				relaunch,
 			});
 			updates = u;
+			const recurring = new RecurringRunner(s);
+			recurring.start();
 			// The menu and lifecycle are conveniences: if either fails to install, the app still works.
 			await installAppMenu(s, u).catch((e) => console.error('Astute Money: menu failed to install.', e));
-			await installLifecycle(s).catch((e) => console.error('Astute Money: lifecycle failed to install.', e));
+			await installLifecycle(s, () => recurring.noteActivity()).catch((e) => console.error('Astute Money: lifecycle failed to install.', e));
 			await s.start();
 			u.startAutomaticChecks();
 		} catch (e) {
