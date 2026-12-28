@@ -282,6 +282,7 @@ Astute doesn't check these values when it reads a file. A value that isn't liste
 - At least one `net_worth_accounts` row has `is_emergency_fund = 1`.
 - The four `windfall_plan` percents are whole numbers from 0 to 100 that add up to 100.
 - A recurring expense's `next_due_month` is always after its `last_added_month`. Every month before `next_due_month` is settled: its expense was added, or there was none to add. So deleting an added expense doesn't bring it back. A program that adds a due expense itself must insert the expense and move both months in one transaction, or Astute will add it again.
+- A program that adds a recurring expense, or changes its `day_of_month`, must also set `next_due_month`: the first month whose due date is today or later and that comes after `last_added_month`. Otherwise Astute may add an expense dated in the past. A `next_due_month` that isn't a real `YYYY-MM` is never added.
 - There are no more spending plans, plan items or saved debt scenarios than the limits in the [Quick reference](#quick-reference).
 
 Each time Astute opens a file, it repairs two of these, and saves the repair if the file is open for editing:

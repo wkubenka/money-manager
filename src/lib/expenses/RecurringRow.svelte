@@ -53,16 +53,11 @@
 		errors = (await onsave(fields)) ?? {};
 	}
 
+	/** Enter in a text field saves. Escape is the window's (see `RecurringModal`). */
 	function onEditKey(event: KeyboardEvent) {
-		if (event.key === 'Enter' && event.currentTarget instanceof HTMLInputElement) {
-			event.preventDefault();
-			void save();
-		} else if (event.key === 'Escape') {
-			// Stopped here, or the window around the row would close as well.
-			event.preventDefault();
-			event.stopPropagation();
-			oncancel();
-		}
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		void save();
 	}
 </script>
 

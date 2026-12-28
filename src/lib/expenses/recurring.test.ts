@@ -137,8 +137,23 @@ describe('addRecurring', () => {
 		expect(await dates()).toEqual([TODAY]);
 	});
 
+	it('saves nothing if its first expense fails, so trying again makes one item', async () => {
+		const today = { ...RENT, day: 27 };
+		const transaction = db.transaction.bind(db);
+		vi.spyOn(db, 'transaction').mockImplementationOnce((statements) =>
+			transaction([...statements, { sql: 'INSERT INTO no_such_table VALUES (1)' }])
+		);
+		await expect(addRecurring(db, acct, today, TODAY)).rejects.toThrow('no_such_table');
+		await addRecurring(db, acct, today, TODAY);
+		expect(await listRecurring(db, acct)).toHaveLength(1);
+		expect(await dates()).toEqual([TODAY]);
+		expect(await addDue(db, TODAY)).toBe(0);
+	});
+
 	it('is refused for a missing account', async () => {
 		await expect(addRecurring(db, 999, RENT, TODAY)).rejects.toThrow(ACCOUNT_GONE);
+		await expect(addRecurring(db, 999, { ...RENT, day: 27 }, TODAY)).rejects.toThrow(ACCOUNT_GONE);
+		expect(await expenses()).toEqual([]);
 	});
 });
 

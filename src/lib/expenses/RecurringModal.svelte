@@ -44,6 +44,13 @@
 		active = null;
 	}
 
+	/** Escape leaves a row's edit or removal first, wherever the focus is; the next one closes the window. */
+	function leaveRow(): boolean {
+		if (!active) return false;
+		active = null;
+		return true;
+	}
+
 	/** Runs one write and reloads. True if it worked; an error is shown. */
 	async function write(action: () => Promise<unknown>): Promise<boolean> {
 		if (busy || !editable) return false;
@@ -92,7 +99,7 @@
 	}
 </script>
 
-<Modal bind:open eyebrow="Recurring" title={accountName} description={recurringTotalText(items)} size="wide" onclose={reset}>
+<Modal bind:open eyebrow="Recurring" title={accountName} description={recurringTotalText(items)} size="wide" onescape={leaveRow} onclose={reset}>
 	{#snippet children()}
 		<div class="mt-5 flex flex-col gap-4">
 			{#if items.length === 0}

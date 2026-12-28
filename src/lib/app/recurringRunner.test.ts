@@ -128,6 +128,23 @@ describe('RecurringRunner', () => {
     expect(await dates()).toEqual(['2026-12-05']);
   });
 
+  it('a save picked up just as the file goes idle waits for the next use', async () => {
+    await seed();
+    await open();
+    await h.advance(idleMs - pollMs);
+    expect(locked()).toBe(true);
+    // The poll that loads this save also lets go of the lock.
+    await addItem(5);
+    await h.advance(pollMs);
+    await settled();
+    expect(await h.driver.select('SELECT id FROM recurring_expenses')).toHaveLength(1);
+    expect(await dates()).toEqual([]);
+    expect(locked()).toBe(false);
+
+    await use();
+    expect(await dates()).toEqual(['2026-12-05']);
+  });
+
   it('a new day reloads the pages once, even with nothing due', async () => {
     await seed();
     await open();

@@ -16,6 +16,7 @@
 		errors: Partial<Record<keyof RecurringFields, string>>;
 		editable: boolean;
 		autofocus?: boolean;
+		/** Keys pressed in the text fields. */
 		onkeydown?: (event: KeyboardEvent) => void;
 		onmerchantblur?: () => void;
 	} = $props();
@@ -30,7 +31,6 @@
 	<select
 		aria-label="Day of the month"
 		bind:value={fields.day}
-		{onkeydown}
 		disabled={!editable}
 		aria-invalid={errors.day ? true : undefined}
 		aria-describedby={errors.day ? `${uid}-day-error` : undefined}
@@ -60,7 +60,6 @@
 	<select
 		aria-label="Category"
 		bind:value={fields.category}
-		{onkeydown}
 		disabled={!editable}
 		aria-invalid={errors.category ? true : undefined}
 		aria-describedby={errors.category ? `${uid}-category-error` : undefined}

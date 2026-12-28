@@ -6,8 +6,7 @@ import { localToday, type Ymd } from '../format/dates';
 
 /**
  * Adds due recurring expenses: when a file becomes editable or reloads, and at the first use on a new day. Never from
- * a timer: while the app is idle its lock is let go, and a write would take the file back from another Mac. (An idle
- * session doesn't reload either, so no view change asks for a check until someone is back.)
+ * a timer: while the app is idle its lock is let go, and a write would take the file back from another Mac.
  * On a new day it also reloads the pages, so they show the right month.
  */
 export class RecurringRunner {
@@ -64,6 +63,8 @@ export class RecurringRunner {
     const day = this.today();
     let added = 0;
     if (view.mode === 'editable') {
+      // The poll that loads another Mac's save can let go of the lock too. The next use wakes the file and checks again.
+      if (this.session.isIdle()) return;
       try {
         added = await addDue(this.session.pinnedDb(), day);
         this.checkedDay = day;

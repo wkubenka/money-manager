@@ -54,12 +54,21 @@ export function validateExpense(f: ExpenseFields, accountIds: number[]): Validat
 	return { ok: true, values: { accountId, ...shared.values, date: f.date } };
 }
 
-/** The add form as it should look when the tab changes or the page loads. */
-export function addFieldsFor(tab: ExpenseTab, current: ExpenseFields, accountIds: number[], today: Ymd): ExpenseFields {
+/**
+ * The add form as it should look when the tab changes, the page loads or a new day starts. `filled` is the date the
+ * form last filled in itself: that one moves on to today, and a date the person chose stays.
+ */
+export function addFieldsFor(
+	tab: ExpenseTab,
+	current: ExpenseFields,
+	accountIds: number[],
+	today: Ymd,
+	filled = '',
+): ExpenseFields {
 	let accountId = current.accountId;
 	if (tab.kind === 'account') accountId = String(tab.id);
 	if (!accountIds.includes(Number(accountId))) accountId = '';
-	return { ...current, accountId, date: current.date === '' ? today : current.date };
+	return { ...current, accountId, date: current.date === '' || current.date === filled ? today : current.date };
 }
 
 /** After an add: clear merchant, category and amount; keep account and date. */

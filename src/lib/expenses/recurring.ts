@@ -59,16 +59,40 @@ export async function addDue(db: Db, today: Ymd): Promise<number> {
 	return results.reduce((added, result, i) => added + (i % 2 === 0 ? result.rowsAffected : 0), 0);
 }
 
-/** Starts at the next time its day comes, today included; one due today is added at once. */
+/**
+ * Starts at the next time its day comes, today included. One due today is added with it, in the same transaction: a
+ * failure saves neither, so trying again can't leave two items.
+ */
 export async function addRecurring(db: Db, accountId: number, d: RecurringDetails, today: Ymd): Promise<number> {
-	const result = await db.execute(
-		`INSERT INTO recurring_expenses (expense_account_id, merchant, amount, category, day_of_month, next_due_month)
-		SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM expense_accounts WHERE id = ?)`,
-		[accountId, d.merchant, d.amount, d.category, d.day, firstDueMonth(d.day, today, null), accountId]
-	);
-	if (result.rowsAffected === 0) throw new ExpenseRuleError(ACCOUNT_GONE);
-	await addDue(db, today);
-	return result.lastInsertId;
+	const first = firstDueMonth(d.day, today, null);
+	const dueToday = dueDate(first, d.day) === today;
+	const statements: Statement[] = [
+		{
+			sql: `INSERT INTO recurring_expenses
+				(expense_account_id, merchant, amount, category, day_of_month, next_due_month, last_added_month)
+				SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM expense_accounts WHERE id = ?)`,
+			params: [
+				accountId,
+				d.merchant,
+				d.amount,
+				d.category,
+				d.day,
+				dueToday ? nextMonth(first) : first,
+				dueToday ? first : null,
+				accountId
+			]
+		}
+	];
+	if (dueToday) {
+		statements.push({
+			sql: `INSERT INTO expenses (expense_account_id, merchant, amount, category, date, is_imported, reference_number)
+				SELECT ?, ?, ?, ?, ?, 0, NULL WHERE EXISTS (SELECT 1 FROM expense_accounts WHERE id = ?)`,
+			params: [accountId, d.merchant, d.amount, d.category, today, accountId]
+		});
+	}
+	const [item] = await db.transaction(statements);
+	if (item.rowsAffected === 0) throw new ExpenseRuleError(ACCOUNT_GONE);
+	return item.lastInsertId;
 }
 
 /** Changes future months only. A new day restarts the schedule; what was already due is added first, as it was. */
