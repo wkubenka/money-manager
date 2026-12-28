@@ -39,4 +39,9 @@ describe('dueMonths', () => {
 		expect(dueMonths('2026-12', 27, '2026-12-27')).toEqual(['2026-12']);
 		expect(dueMonths('2026-12', 28, '2026-12-27')).toEqual([]);
 	});
+
+	// Another program may have written the file. Stepping on from these would never end, or give dates that don't exist.
+	it.each(['', '2026', '2026-00', '2026-13', '2026-1', '2026-12-01', 'soon'])('has none for a month that is not real: "%s"', (month) => {
+		expect(dueMonths(month, 1, '2026-01-01')).toEqual([]);
+	});
 });

@@ -44,7 +44,9 @@ async function open(opts = {}) {
   await settled();
 }
 
+/** The session first: a resume or reload it has under way may ask the runner for a check. */
 async function settled() {
+  await h.session.settled();
   await runner.settled();
   await h.session.settled();
 }

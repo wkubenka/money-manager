@@ -1,6 +1,6 @@
 // When a monthly expense is due. Pure functions: `today` is an argument, never the clock.
 
-import { monthBounds, type Ymd } from '../format/dates';
+import { isYmd, monthBounds, type Ymd } from '../format/dates';
 
 /** `YYYY-MM`. Compares in date order as text. */
 export type Ym = string;
@@ -29,9 +29,13 @@ export function firstDueMonth(day: number, today: Ymd, lastAdded: Ym | null): Ym
 	return lastAdded !== null && lastAdded >= next ? nextMonth(lastAdded) : next;
 }
 
-/** Every month from `nextDue` on whose day has come by `today`, oldest first. */
+/**
+ * Every month from `nextDue` on whose day has come by `today`, oldest first. None if `nextDue` isn't a real month:
+ * another program may have written the file, and stepping on from a bad month might never end.
+ */
 export function dueMonths(nextDue: Ym, day: number, today: Ymd): Ym[] {
 	const months: Ym[] = [];
+	if (!isYmd(`${nextDue}-01`)) return months;
 	for (let month = nextDue; dueDate(month, day) <= today; month = nextMonth(month)) months.push(month);
 	return months;
 }
