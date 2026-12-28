@@ -237,6 +237,7 @@ describe(DOC_PATH, () => {
     const fromCode: Record<string, string[]> = {
       'spending_plan_items.category': [...PLANNED_CATEGORIES],
       'expenses.category': Object.keys(CATEGORY),
+      'recurring_expenses.category': Object.keys(CATEGORY),
       'net_worth_accounts.category': [...backup.net_worth_accounts.element.shape.category.options],
       'debt_scenarios.strategy': [...backup.debt_scenarios.element.shape.strategy.options],
     };
