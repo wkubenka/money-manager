@@ -10,6 +10,7 @@
 		error,
 		editable,
 		busy,
+		onrecurring,
 		onimport,
 		onrename,
 		onsave,
@@ -21,6 +22,8 @@
 		error?: string;
 		editable: boolean;
 		busy: boolean;
+		/** Opens the recurring expenses; read-only files can look too. */
+		onrecurring: () => void;
 		/** Opens the import modal; until it exists the button is disabled. */
 		onimport?: () => void;
 		onrename: () => void;
@@ -70,6 +73,10 @@
 		<Button size="sm" variant="primary" onclick={onsave} {disabled}>Save</Button>
 		<Button size="sm" variant="ghost" onclick={oncancel}>Cancel</Button>
 	{:else}
+		<Button size="sm" variant="ghost" onclick={onrecurring} disabled={busy}>
+			<Icon name="arrow-path" class="size-3.5" />
+			Recurring
+		</Button>
 		<Button size="sm" variant="ghost" onclick={onimport} disabled={!editable || busy || !onimport}>
 			<Icon name="arrow-up-tray" class="size-3.5" />
 			Import CSV

@@ -4,6 +4,7 @@ import { listExpenseAccounts, type ExpenseAccount } from './expenseAccounts';
 import { expenseTotals, listExpenses, uncategorizedCount, type ExpenseTab, type ExpenseTotals } from './expenseList';
 import type { Expense } from './expenses';
 import { resolveTab } from './expensesView';
+import { listRecurring, type RecurringExpense } from './recurring';
 
 export interface ExpensesPageData {
 	accounts: ExpenseAccount[];
@@ -13,6 +14,8 @@ export interface ExpensesPageData {
 	hasMore: boolean;
 	uncategorizedCount: number;
 	totals: ExpenseTotals;
+	/** The shown account's; empty on the other tabs. */
+	recurring: RecurringExpense[];
 }
 
 export async function loadExpensesPage(db: Db, tab: ExpenseTab, limit: number, today: Ymd): Promise<ExpensesPageData> {
@@ -25,6 +28,7 @@ export async function loadExpensesPage(db: Db, tab: ExpenseTab, limit: number, t
 		expenses,
 		hasMore,
 		uncategorizedCount: await uncategorizedCount(db),
-		totals: await expenseTotals(db, shown, today)
+		totals: await expenseTotals(db, shown, today),
+		recurring: shown.kind === 'account' ? await listRecurring(db, shown.id) : []
 	};
 }
