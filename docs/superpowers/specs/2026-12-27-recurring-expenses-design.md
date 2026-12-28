@@ -40,11 +40,19 @@ Nearly everything the author keeps from one account's CSV import is a recurring 
 
 **Adding.** Everything due by today's local date is added as an expense in the item's account, with the item's merchant, category and amount and the due date as its date. It is stored as a hand entry (`is_imported = 0`, no reference number), so a later CSV import can match it. Nothing is added before its due date. If several months were missed, each one is added with its own date. There is no badge and no message.
 
-**Never twice.** Each item stores the last month handled. The expenses and that month are written in one transaction, so they always travel together, including when a conflict is settled by keeping one Mac's file. Deleting an added expense doesn't change the month, so it stays deleted.
+**Never twice.** Each item stores the next month it's due and the last month it was actually added. The expenses and both months are written in one transaction, so they always travel together, including when a conflict is settled by keeping one Mac's file. Deleting an added expense changes neither month, so it stays deleted.
 
 **A new item** starts at its next due day. If its day this month is today or later, this month is its first. If the day has passed, next month is. It never fills in the past. An item due today is added as soon as it's saved.
 
-**Editing an item** affects future months only. *My call:* changing the day never adds a second expense in a month already handled. If this month isn't handled yet and the new day has already passed, this month's expense is added at once with the new day as its date, so no month is lost.
+**Editing an item** affects future months only. Changing the merchant, category or amount leaves its schedule alone. Changing the day restarts the schedule like a new item's: the next time that day comes, today included, but never in a month where the item was already added. So saving an item never adds an expense dated before today (the author's decision). Anything already due is added, with the old details, before the edit is saved. On December 27:
+
+| Change | December already added? | Next expense |
+|---|---|---|
+| Day 31 to 5 | No | January 5 |
+| Day 5 to 30 | No | December 30 |
+| Day 1 to 30 | Yes | January 30 |
+
+In the first case December gets no expense. If one is wanted, it's entered by hand, as for a new item.
 
 **Removing an item** stops future expenses and keeps those already added. *My call:* it asks first, like removing an expense. Deleting an account deletes its items, and that confirmation should say so when there are any.
 
@@ -92,7 +100,8 @@ Schema step 2 adds one table and touches no existing one. *My call* on names:
 | `expense_account_id` | required, references `expense_accounts(id)`, `ON DELETE CASCADE`, indexed |
 | `merchant`, `category`, `amount` | required |
 | `day_of_month` | required, 1 to 31 |
-| `last_added_month` | required, `YYYY-MM`: the last month handled; later months are still to come |
+| `next_due_month` | required, `YYYY-MM`: the next month to add; its date comes from `day_of_month` |
+| `last_added_month` | `YYYY-MM`: the last month actually added, or null if none yet |
 | `created_at`, `updated_at` | as in other tables |
 
 Follow CLAUDE.md's schema rules: a new step, its snapshot, and `docs/astute-file-format.md` (script, tables, version history, and prose saying that Astute adds these expenses and what another program must keep in step). Once the new version upgrades a file, older versions refuse it. The release notes must say to update both Macs.
@@ -105,10 +114,9 @@ Backups from the old app hold no recurring items, so that import is unchanged.
 
 - If a CSV with this month's charge is imported before the item's day, the item still adds its own expense on its day, and one must be deleted by hand. The account in question won't be imported any more.
 - A Mac whose clock is ahead adds expenses early, but never twice.
-- Correcting the day of an item just created follows the editing rules, not the new-item ones. On December 27, changing day 5 to 30 still starts in January, and changing day 31 to 5 adds a December 5 expense at once. Removing the item and adding it again starts it fresh.
 
 ## Left to the builder
 
 - Module layout, and how the check hooks into the session, focus and activity events.
 - Exact wording of errors and confirmations, following the existing ones.
-- Test structure. Due dates are pure functions that take `today`. Cover short months, leap years, year ends, several missed months, a deleted expense staying deleted, idle release, read-only, and the other Mac's save.
+- Test structure. Due dates are pure functions that take `today`. Cover short months, leap years, year ends, several missed months, a deleted expense staying deleted, the three day changes above, idle release, read-only, and the other Mac's save.
